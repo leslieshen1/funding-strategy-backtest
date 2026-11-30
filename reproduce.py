@@ -1,0 +1,106 @@
+"""Replay the packaged funding study into a fresh directory or list result producers."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+GRIDS = {'core': 27, 'exit': 4, 'cap': 6}
+GRID_FILES = [f'DEEPNEG_{part}_gbdt.jsonl' for part in GRIDS]
+WF = 'wf.py ' + ' '.join('results/' + name for name in GRID_FILES)
+# In execution order. Outputs are paths relative to results/.
+STEPS = [
+    ('build_from_datapack.py', []),
+    *[(f'run_neg.py {model}', [f'NEG_{model}_{case}.json' for case in ('main', 'oi2.5')])
+      for model in ('r7', 'gbdt')],
+    ('make_budget.py', []),
+    ('scen_neg.py', ['NEG_scen.json']),
+    ('final_numbers.py', ['FINAL_NUMBERS.csv', 'FINAL_POS_DAILY.csv']),
+    ('risk_summary.py', []),
+    ('tables.py', ['INCOME_DECOMPOSITION.csv', 'MARGIN_OCCUPANCY.csv', 'POSITIVE_RATIO.csv']),
+    ('deep_posrule.py', ['DEEP_POSRULE.csv']),
+    ('beat_hold.py', ['BEAT_HOLD.csv']),
+    ('zero_cost_baskets.py', ['ZERO_COST_BASKETS.csv']),
+    ('qlock.py', ['QLOCK.csv']),
+    ('extreme_pos.py', ['EXTREME_POS.csv']),
+    ('explore.py select', ['EXPLORE_select.csv']),
+    *[(f'deep_neg.py {part} gbdt', [name]) for part, name in zip(GRIDS, GRID_FILES)],
+    (WF, ['DEEPNEG_summary.txt']),
+    ('test_results.py', []),
+]
+
+
+def verify_pack(pack):
+    manifest = json.loads((ROOT / 'datapack/MANIFEST.json').read_text())
+    for name, spec in manifest['files'].items():
+        digest = hashlib.sha256()
+        with (pack / name).open('rb') as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b''):
+                digest.update(chunk)
+        if digest.hexdigest() != spec['sha256']:
+            raise ValueError(f'Data pack checksum mismatch: {name}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--list', action='store_true', help='check the reference inventory and list its commands')
+    mode.add_argument('--work-dir', type=Path, help='new directory for an independent full run')
+    args = parser.parse_args()
+    outputs = [name for _, names in STEPS for name in names]
+    reference = sorted(p.name for p in (ROOT / 'results').iterdir() if p.is_file() and not p.name.startswith('.'))
+    if sorted(outputs) != reference:
+        raise ValueError('Producer list does not match the packaged reference results')
+    for command, names in STEPS:
+        if not (ROOT / command.split()[0]).is_file():
+            raise FileNotFoundError(command.split()[0])
+        if args.list:
+            if command == WF:
+                print(f'python {command} > results/{names[0]}')
+            else:
+                print(f'python {command}', ', '.join('results/' + name for name in names), sep='    ')
+    if args.list:
+        return
+    if not os.environ.get('DATAPACK'):
+        parser.error('set DATAPACK to the unpacked binance-2y-v1 directory')
+    pack = Path(os.environ['DATAPACK']).expanduser().resolve(strict=True)
+    verify_pack(pack)
+    work = args.work_dir.expanduser().resolve()
+    if work.is_relative_to(ROOT) or work.is_relative_to(pack):
+        parser.error('choose a new directory outside the checkout and the data pack')
+    work.mkdir(parents=True, exist_ok=False)
+    for script in ROOT.glob('*.py'):
+        shutil.copy2(script, work)
+    (work / 'data').mkdir()
+    (work / 'results').mkdir()
+    for name in ('borrow_list.txt', 'half_spreads.csv'):
+        shutil.copy2(ROOT / 'data' / name, work / 'data')
+    for series in ('quarterly', 'wbeth'):
+        shutil.copytree(ROOT / 'data' / series, work / 'data' / series)
+    env = os.environ.copy()
+    for override in ('ENTRY_THR', 'BASIS_THR', 'EXIT_R8', 'MIRROR', 'LIVE_END', 'PANEL'):
+        env.pop(override, None)
+    env.update(DATAPACK=str(pack), BUDGET='inf')
+    for command, names in STEPS:
+        print(f'>>> {command}', flush=True)
+        result = subprocess.run([sys.executable, *command.split()], cwd=work, env=env,
+                                check=True, stdout=subprocess.PIPE if command == WF else None)
+        if command == WF:
+            (work / 'results' / names[0]).write_bytes(result.stdout)
+        for name in names:
+            if not (work / 'results' / name).stat().st_size:
+                raise ValueError(f'Empty result: {name}')
+        if command.startswith('deep_neg.py'):
+            grid = (work / 'results' / names[0]).read_text().splitlines()
+            configs = {json.dumps(json.loads(row)['cfg'], sort_keys=True) for row in grid}
+            if len(configs) != GRIDS[command.split()[1]] or len(configs) != len(grid):
+                raise ValueError(f'Incomplete parameter grid: {names[0]}')
+    print(f'Replayed {len(outputs)} result files in {work / "results"}')
+
+
+if __name__ == '__main__':
+    main()

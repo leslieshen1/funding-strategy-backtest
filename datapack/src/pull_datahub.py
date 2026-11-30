@@ -3,8 +3,9 @@ key 从 ~/.datahub/api_key 读取，不写入任何输出。"""
 import json,urllib.request,urllib.parse,time,sys,os,csv,threading
 from concurrent.futures import ThreadPoolExecutor,as_completed
 import pandas as pd
-HOME=os.environ.get('LESLIE_HOME','/sessions/hopeful-focused-planck/mnt/leslie')
-KEY=open(HOME+'/.datahub/api_key').read().strip()
+key_home = os.environ.get('LESLIE_HOME') or os.path.expanduser('~')
+with open(os.path.join(key_home, '.datahub', 'api_key')) as key_file:
+    KEY = key_file.read().strip()
 BASE='https://datahub.aurabitcapital.space'
 START,END='2024-10-01T00:00:00Z','2026-11-01T00:00:00Z'
 OUT=sys.argv[1]; UNI=sys.argv[2]; BUDGET=float(sys.argv[3]) if len(sys.argv)>3 else 540; NT=int(sys.argv[4]) if len(sys.argv)>4 else 12

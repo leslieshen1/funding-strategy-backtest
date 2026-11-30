@@ -1,6 +1,6 @@
 # 正负资金费组合策略：两年回测复现包
 
-这个仓库用来复现《资金费套利策略评审报告》（`docs/`）里的所有回测数字。数字都是历史回测，不是实盘业绩。仓库里只有研究代码，不下单，也不连交易所账户。
+本仓库提供《资金费套利策略评审报告》在 `binance-2y-v1` 上运行的代码与结果。报告中带星号的五项正向实验沿用旧数据，见第 6 节。数字都是历史回测，不是实盘业绩。仓库里只有研究代码，不下单，也不连交易所账户。
 
 ## 1. 策略一句话
 
@@ -52,29 +52,18 @@
 
 ### 4.2 运行顺序
 
-在仓库根目录依次运行：
+在仓库根目录执行以下命令。把占位路径换成实际数据包目录和一个尚不存在的输出目录。
 
 ```bash
+# 查看每个归档结果对应的命令（无需数据包）
+python reproduce.py --list
+
+# 先校验数据包的 6 个文件，再在新的目录从头运行。结果写入该目录下的 results/
 export DATAPACK=/path/to/binance-2y-v1
-python build_from_datapack.py   # 数据包 → data/panel.npz（439 对 × 18264 小时）
-python run_neg.py r7            # 负向，对照组：12 组历史平均做收入预测
-python run_neg.py gbdt          # 负向，主模型：GBDT 按月滚动训练
-python make_budget.py           # 每天给正向的 USDT = 2000 万 − 负向当天占用
-python scen_neg.py              # 负向情景
-python final_numbers.py         # 组合主结果
-python tables.py                # 收入分解、保证金占用、BTC/ETH 比例
-python deep_posrule.py          # 正向持有规则 253 种变体
-python beat_hold.py             # 稳定篮子 vs 固定 BTC/ETH
-python zero_cost_baskets.py     # 零成本下的篮子对比
-python qlock.py                 # 季度合约锁定基差
-python extreme_pos.py           # 极端正费率事件
-python explore.py select        # 正向选币范围 × 择时 × 权重 × 频率，119 组
-python deep_neg.py core gbdt    # 负向参数面：门槛 × 基差 × 成本倍数（27 组）
-python deep_neg.py exit gbdt    # 负向退出窗口
-python deep_neg.py cap gbdt     # 负向容量
-python wf.py results/DEEPNEG_core_gbdt.jsonl results/DEEPNEG_exit_gbdt.jsonl results/DEEPNEG_cap_gbdt.jsonl   # 滚动前推选参
-python test_results.py          # 一致性检查
+python reproduce.py --work-dir ../funding-replay-001
 ```
+
+脚本会从数据包重建小时面板、收入预测和逐日预算，然后生成 20 份结果及滚动前推摘要，并执行 4 项一致性检查。复跑结束后可在输出目录运行 `python risk_summary.py`，用负向小时账本和正向日账本再算一次组合最大日回撤与最差连续 30 天收益。原始仓库里的结果用于对照。
 
 `dl_quarterly.py` 和 `dl_wbeth.py` 用来下载季度合约和 WBETH 数据，下载结果已经在 `data/quarterly`、`data/wbeth`，不用重跑。
 
@@ -97,7 +86,7 @@ python test_results.py          # 一致性检查
 | 极端正费率事件 | `results/EXTREME_POS.csv` | |
 | 正向 119 组选币 / 择时 | `results/EXPLORE_select.csv` | |
 | 负向参数面、退出窗口、容量、滚动前推选参 | `results/DEEPNEG_*_gbdt.jsonl`、`results/DEEPNEG_summary.txt` | 参数面用放宽候选范围训练的模型，基准为 828 万 / 1099 万 |
-| 组合按日最大回撤 −4.9 万、最差 30 天为正 | 由 `results/FINAL_POS_DAILY.csv` 和 `data/NEG_gbdt_main.npz` 计算 | |
+| 组合按日最大回撤 −4.9 万、最差 30 天为正 | `python risk_summary.py` 读取 `results/FINAL_POS_DAILY.csv` 和 `data/NEG_gbdt_main.npz` | USDT 和占期初 4000 万 U 的比例 |
 
 ## 5. 防止未来数据的做法
 
@@ -109,6 +98,8 @@ python test_results.py          # 一致性检查
 - 样本外只跑一次。规则和超参数都在样本内定好，样本外期间模型照常滚动训练，但参数不变。
 
 ## 6. 已知局限
+
+- 报告星号标出的五项正向实验沿用旧数据：换仓规则、调高开仓门槛、仿负向冲高入场、线上测试版正向模型、季度基差预测。复跑清单仅覆盖本版数据包归档的结果。
 
 - BFUSD 利率按固定 3% 计算。
 - 冲击模型是统计估计，没有真实成交回报来校准。

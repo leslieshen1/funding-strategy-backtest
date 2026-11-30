@@ -5,7 +5,7 @@ sys.path.insert(0, '.')
 import explore as E
 for w in [21, 45]: E.fw[w] = E.D.rolling(w, min_periods=int(w * .8)).mean().shift(1) * 365
 z = np.load('data/NEG_gbdt_main.npz'); hrs = pd.date_range('2024-11-01', periods=len(z['ntl']), freq='h', tz='UTC')
-coll = 0.5 * (2e7 - pd.Series(z['ntl'], index=hrs).resample('D').max()).clip(lower=0)
+coll = pd.Series(1e12, index=pd.date_range('2024-10-01', '2026-10-31', freq='D', tz='UTC'))   # spot BTC/ETH is its own margin
 base = dict(uni='btceth', weight=0.75, cost_mult=0.5, oi_cap=1.0, adv_cap=10.0, build=10.0, stake=False, lev=3.0, buffer=0.25, coll=coll)
 rows = []
 o = E.sim(filt=None, freq='W-MON', **base); s = E.summ(o); rows.append(dict(rule='一直持有（不过滤）', w=0, entry=None, exit=None, freq='—', IS=s['IS'], OOS=s['OOS'], w30=s['worst30']))

@@ -1,12 +1,14 @@
 """Final combined numbers, positive leg per Leslie 11-30: no USDT borrowing; BTC 75% / ETH 25% (no WBETH); short perp 3x;
-margin from idle borrowed coins at a 50% haircut (USDT only if they run short); hold while BTC/ETH 30-day funding > 0 (weekly)."""
+spot is posted as futures margin (unified account): the short perp is margined by its own spot BTC/ETH (Binance PM collateral
+rate 100% up to $30M BTC / $10M ETH), so no extra collateral is needed; hold while BTC/ETH 30-day funding > 0 (weekly).
+The USDT budget comes from make_budget.py (negative margin posted from idle borrowed coins first)."""
 import sys, numpy as np, pandas as pd
 sys.path.insert(0, '.')
 import explore as E
 BF = 0.03
 z = np.load('data/NEG_gbdt_main.npz'); hrs = pd.date_range('2024-11-01', periods=len(z['cum']), freq='h', tz='UTC')
 neg = pd.Series(np.diff(np.r_[0, z['cum']]), index=hrs).resample('D').sum(); negmax = pd.Series(z['ntl'], index=hrs).resample('D').max()
-coll = 0.5 * (2e7 - negmax).clip(lower=0)
+coll = pd.Series(1e12, index=pd.date_range('2024-10-01', '2026-10-31', freq='D', tz='UTC'))   # own spot covers the short-perp margin
 o = E.sim(uni='btceth', filt=(30, 0.0, 0), weight=0.75, freq='W-MON', cost_mult=0.5, oi_cap=1.0, adv_cap=10.0, build=10.0, stake=False, lev=3.0, buffer=0.25, coll=coll, bf=BF)
 o.to_csv('results/FINAL_POS_DAILY.csv')
 df = pd.DataFrame({'neg': neg}).join(o, how='inner'); df['pos_x'] = df.total - df.budget * BF / 365; rows = []

@@ -1,0 +1,18 @@
+# Large or rebuildable data (rebuild with build_from_datapack.py and the scripts below)
+data/panel.npz
+data/*.npy
+data/NEG_*
+data/EXPLORE_*
+data/*.jsonl
+datapack/raw/
+datapack/*.parquet
+*.parquet
+# Secrets: never commit
+.datahub/
+*api_key*
+*.key
+.env
+# Python
+__pycache__/
+*.pyc
+.DS_Store

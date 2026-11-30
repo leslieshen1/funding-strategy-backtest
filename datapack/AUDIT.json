@@ -1,0 +1,167 @@
+{
+ "pairs": 439,
+ "pair_status": {
+  "spot": {
+   "trading": 362,
+   "inactive": 77
+  },
+  "perp": {
+   "trading": 361,
+   "settling": 73,
+   "removed": 5
+  }
+ },
+ "delisted_in_window": {
+  "spot": 76,
+  "perp": 78
+ },
+ "by_segment_listed_hours": {
+  "in_sample": {
+   "pairs_listed": 402,
+   "pair_hours": 2830624,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_incomplete": 0.0,
+   "perp_incomplete": 0.0,
+   "spot_zero_vol": 0.0,
+   "perp_zero_vol": 1e-05,
+   "mark_missing": 0.00022,
+   "premium_missing": 0.00023,
+   "oi_missing": 0.00023,
+   "oi_hours_lt12_samples": 0.00019,
+   "tradable": 0.99999
+  },
+  "out_of_sample": {
+   "pairs_listed": 408,
+   "pair_hours": 3253074,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_incomplete": 0.0,
+   "perp_incomplete": 0.0,
+   "spot_zero_vol": 5e-05,
+   "perp_zero_vol": 0.0,
+   "mark_missing": 0.00482,
+   "premium_missing": 4e-05,
+   "oi_missing": 0.0,
+   "oi_hours_lt12_samples": 0.00025,
+   "tradable": 0.99995
+  },
+  "warmup": {
+   "pairs_listed": 273,
+   "pair_hours": 200890,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_incomplete": 0.0,
+   "perp_incomplete": 0.0,
+   "spot_zero_vol": 0.0,
+   "perp_zero_vol": 1e-05,
+   "mark_missing": 0.0,
+   "premium_missing": 0.0,
+   "oi_missing": 0.0,
+   "oi_hours_lt12_samples": 0.00203,
+   "tradable": 0.99999
+  }
+ },
+ "funding_rows": 1344685,
+ "funding_interval_hours_dist": {
+  "1": 53796,
+  "2": 3208,
+  "4": 975349,
+  "8": 312332
+ },
+ "pairs_with_interval_change": 289,
+ "funding_gaps_longer_than_interval": 31,
+ "funding_rate_type": {
+  "regular": 1344685
+ },
+ "funding_post_delisting": 11643,
+ "funding_interval_source": {
+  "derived_spacing": 1344518,
+  "fundingInfo": 167
+ },
+ "pairs_tradable_share_lt_50pct": 0,
+ "pairs_mark_missing_gt_5pct": 3,
+ "pairs_oi_missing_gt_5pct": 1,
+ "worst_pairs_tradable": [
+  {
+   "pair_id": "AERGO|AERGOUSDT",
+   "listed_hours": 4275,
+   "tradable_share": 0.9957894736842106,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.0
+  },
+  {
+   "pair_id": "LSK|LSKUSDT",
+   "listed_hours": 18264,
+   "tradable_share": 0.9990692071835304,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.0009307928164695576
+  },
+  {
+   "pair_id": "MTL|MTLUSDT",
+   "listed_hours": 18264,
+   "tradable_share": 0.9991239597021463,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.0008760402978537013
+  },
+  {
+   "pair_id": "BNT|BNTUSDT",
+   "listed_hours": 18264,
+   "tradable_share": 0.9995072273324573,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.0004927726675427069
+  },
+  {
+   "pair_id": "RPL|RPLUSDT",
+   "listed_hours": 18264,
+   "tradable_share": 0.9995072273324573,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.0004927726675427069
+  },
+  {
+   "pair_id": "UMA|UMAUSDT",
+   "listed_hours": 18264,
+   "tradable_share": 0.9995072273324573,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.0004927726675427069
+  },
+  {
+   "pair_id": "ICX|ICXUSDT",
+   "listed_hours": 16665,
+   "tradable_share": 0.9996399639963996,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.00036003600360036
+  },
+  {
+   "pair_id": "POWR|POWRUSDT",
+   "listed_hours": 18264,
+   "tradable_share": 0.9996714848883048,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.000328515111695138
+  },
+  {
+   "pair_id": "ZKC|ZKCUSDT",
+   "listed_hours": 9874,
+   "tradable_share": 0.9996961717642293,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.00030382823577071097
+  },
+  {
+   "pair_id": "PUNDIX|PUNDIXUSDT",
+   "listed_hours": 13190,
+   "tradable_share": 0.999696739954511,
+   "spot_missing": 0.0,
+   "perp_missing": 0.0,
+   "spot_zero_vol": 0.00030326004548900684
+  }
+ ]
+}

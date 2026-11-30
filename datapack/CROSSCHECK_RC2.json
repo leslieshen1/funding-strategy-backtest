@@ -1,0 +1,39 @@
+{
+ "rc2_dataset": "outputs/neg-funding-last30d-20261108/data/ds/dataset.npz",
+ "window": "2025-07-01→2026-11-08",
+ "not_in_pack": [
+  "XMRUSDT"
+ ],
+ "fields": {
+  "perp_close": {
+   "overlap_hours": 3774297,
+   "exact": 0.98138,
+   "within_0_1pct": 0.98138,
+   "rc2_has_pack_missing": 74040
+  },
+  "spot_close": {
+   "overlap_hours": 3714913,
+   "exact": 1.0,
+   "within_0_1pct": 1.0,
+   "rc2_has_pack_missing": 55104
+  },
+  "mark_close": {
+   "overlap_hours": 3755156,
+   "exact": 0.9814,
+   "within_0_1pct": 0.9814,
+   "rc2_has_pack_missing": 61920
+  },
+  "perp_quote_volume": {
+   "overlap_hours": 3774297,
+   "exact": 1.0,
+   "within_0_1pct": 1.0,
+   "rc2_has_pack_missing": 55277
+  },
+  "oi_last": {
+   "overlap_hours": 3722991,
+   "exact": 0.0,
+   "within_0_1pct": 0.00029,
+   "rc2_has_pack_missing": 56025
+  }
+ }
+}

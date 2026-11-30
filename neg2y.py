@@ -1,0 +1,182 @@
+"""Negative-funding leg, hourly, per PROTOCOL.md section 2 (2-year panel).
+Position = sell borrowed coin on spot + long equal-qty USDT-M perp. Income models: r7 (4x3 bucket means, 90d) or GBDT (walk-forward).
+All decisions at hour t use data up to the close of hour t-1 plus the settlement that happens at the start of hour t."""
+import sys, json, time, os
+SIGN = -1.0 if os.environ.get("MIRROR") == "1" else 1.0      # MIRROR=1: positive-funding event leg (buy spot with USDT + short perp)
+from pathlib import Path
+import numpy as np, pandas as pd
+H = Path(__file__).resolve().parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from npml import GBDT, spearman
+
+Z = np.load(os.environ.get('PANEL', str(H / 'data' / 'panel.npz')), allow_pickle=True)
+COINS = list(Z['coins']); T, N = Z['sc'].shape; S0 = pd.Timestamp(str(Z['start']))
+U = {p['fut']: p for p in json.load(open(H / 'data' / 'universe.json'))}
+def hidx(d): return int((pd.Timestamp(d, tz='UTC') - S0).total_seconds() // 3600)
+IS0, OOS0, END = hidx('2024-11-01'), hidx('2025-11-01'), hidx('2026-11-01')
+if os.environ.get('LIVE_END') == '1': END = Z['sc'].shape[0]
+
+def shift(a, k, fill=np.nan):
+    out = np.full_like(a, fill, dtype=float); out[k:] = a[:-k]; return out
+def trail(x, w):
+    c = np.vstack([np.zeros((1, x.shape[1])), np.cumsum(np.nan_to_num(x), 0)]); out = np.zeros_like(x, dtype=float); out[w:] = c[w:x.shape[0]] - c[:x.shape[0] - w]; return out
+
+sc, fc, sq, fq, prem, oih = (Z[k].astype(float) for k in ['sc', 'fc', 'sq', 'fq', 'prem', 'oih'])
+ev, ivh, r8 = SIGN * Z['ev'].astype(float), Z['ivh'].astype(float), SIGN * np.nan_to_num(Z['r8'].astype(float))
+borrow = Z['borrow'] if SIGN > 0 else np.ones(Z['sc'].shape[1], bool); hs_s, hs_f = Z['hs_s'], Z['hs_f']
+cs_ev = np.cumsum(ev, 0); sum24 = cs_ev - shift(cs_ev, 24, 0.0)                      # settlements in hours t-23..t (known at t)
+sc1, fc1, sq1, fq1 = shift(sc, 1), shift(fc, 1), shift(sq, 1), shift(fq, 1)           # last completed hour
+basis = SIGN * (fc1 - sc1) / np.where(sc1 > 0, sc1, np.nan)
+v24s, v24f = shift(trail(sq, 24), 1, 0.0), shift(trail(fq, 24), 1, 0.0)
+ret = np.log(fc / shift(fc, 1)); sig_d = pd.DataFrame(ret).rolling(24 * 14, min_periods=48).std().shift(1).values * np.sqrt(24)
+oi1 = shift(oih, 1)
+# delisting: exits forced from 7 days before the last trading hour (announcements are typically >= 1 week ahead)
+dl = np.full(N, T + 10**6)
+for n, c in enumerate(COINS):
+    ends = [e for s, e in U[c]['fut_eps'] if e]
+    if ends: dl[n] = int((max(ends) - S0.value // 10**6) // 3600000) - 168
+valid = np.isfinite(sc1) & np.isfinite(fc1) & (sq1 > 0) & (fq1 > 0) & np.isfinite(sig_d)
+
+# ---------- outcome (training target): funding to the long from t+1 until exit fires (sum24>0) or 168h, plus basis change
+def outcomes(hor=168):
+    W = sum24 > 0; nxt = np.full((T + 1, N), 10**9, np.int64)
+    for u in range(T - 1, -1, -1): nxt[u] = np.where(W[u], u, nxt[u + 1])
+    tt = np.arange(T)[:, None]; end = np.minimum(nxt[np.minimum(np.arange(T) + 1, T)], tt + hor); fin = end <= T - 1; e = np.minimum(end, T - 1)
+    fund = -(np.take_along_axis(cs_ev, e, 0) - cs_ev)
+    bnow = SIGN * (fc - sc) / np.where(sc > 0, sc, np.nan); dbas = np.take_along_axis(bnow, e, 0) - basis
+    return fund + np.nan_to_num(dbas, nan=0.0), end, fin
+Y, ENDH, FIN = outcomes()
+ENTRY_THR = float(os.environ.get('ENTRY_THR', '0.001')); BASIS_THR = float(os.environ.get('BASIS_THR', '0.003')); EXIT_R8 = os.environ.get('EXIT_R8')
+CAND = (r8 < -ENTRY_THR) & (basis <= -BASIS_THR) & (sum24 < 0) & valid & borrow[None, :]
+
+def features():
+    cs = cs_ev; s72 = cs - shift(cs, 72, 0.0); s168 = cs - shift(cs, 168, 0.0)
+    neg = sum24 < 0; streak = np.zeros((T, N)); run = np.zeros(N)
+    for t in range(T): run = np.where(neg[t], run + 1, 0); streak[t] = np.minimum(run, 720)
+    coin = oi1 / np.where(fc1 > 0, fc1, np.nan)
+    first = np.argmax(np.isfinite(fc), 0); age = np.minimum(np.arange(T)[:, None] - first[None, :], 2000).astype(float)
+    p1 = shift(prem, 1)
+    D_ = dict(r8=r8, s24=sum24, s72=s72, s168=s168, streak=streak, basis=basis, dbasis24=basis - shift(basis, 24),
+                doi24=np.log(coin / shift(coin, 24)), doi72=np.log(coin / shift(coin, 72)), vratio=np.log((v24f + 1) / (shift(trail(fq, 168), 1, 0.0) / 7 + 1)),
+                spot_perp_vol=np.log((v24s + 1) / (v24f + 1)), ret24=np.log(fc1 / shift(fc, 25)), ret72=np.log(fc1 / shift(fc, 73)), sigma=sig_d, age=age,
+                breadth=np.repeat((r8 < -0.001).sum(1, keepdims=True), N, 1).astype(float), log_oi=np.log(oi1), interval=pd.DataFrame(np.where(ivh > 0, ivh, np.nan)).ffill().values,
+                prem1=p1, prem8=pd.DataFrame(prem).rolling(8, min_periods=6).mean().shift(1).values, prem24=pd.DataFrame(prem).rolling(24, min_periods=18).mean().shift(1).values)
+    return {k: np.asarray(v, np.float32) for k, v in D_.items()}
+
+def month_starts(a, b):
+    return [hidx(d.strftime('%Y-%m-%d')) for d in pd.date_range(pd.Timestamp(S0 + pd.Timedelta(hours=a)).normalize() + pd.offsets.MonthBegin(0), S0 + pd.Timedelta(hours=b), freq='MS')]
+
+def income(model, look=90 * 24, nmin=500):
+    MS = [m for m in month_starts(IS0, END) if IS0 <= m < END] + [T]
+    inc = np.full((T, N), np.nan); rep = []
+    if model == 'gbdt':
+        F = features(); names = list(F); X = np.empty((T, N, len(names)), np.float32)
+        for i, k in enumerate(names): X[..., i] = F.pop(k)                      # fill and free one feature at a time (memory)
+        del F
+    EDG = np.array([0.001, 0.002, 0.005]); BBE = np.array([-0.012, -0.006])
+    rb = np.clip(np.digitize(-r8, EDG), 0, 3); bb = np.clip(np.digitize(basis, BBE), 0, 2)
+    for i in range(len(MS) - 1):
+        M, M2 = MS[i], MS[i + 1]; lo = max(0, M - look)
+        sel = CAND[lo:M] & FIN[lo:M] & (ENDH[lo:M] < M) & np.isfinite(Y[lo:M])
+        y = Y[lo:M][sel]
+        if len(y) < nmin: rep.append(dict(M=M, n=int(len(y)), fit=False)); continue
+        if model == 'r7':
+            tab = np.full((4, 3), np.nan); r_, b_ = rb[lo:M][sel], bb[lo:M][sel]
+            for a in range(4):
+                for k in range(3):
+                    m = (r_ == a) & (b_ == k)
+                    if m.sum() >= 50: tab[a, k] = y[m].mean()
+            p = tab[rb[M:M2], bb[M:M2]]
+        else:
+            Xtr = X[lo:M][sel].astype(float); ql, qh = np.quantile(y, [.01, .99])
+            if len(y) > 60000: ix = np.random.default_rng(M).choice(len(y), 60000, replace=False); Xtr, y = Xtr[ix], y[ix]
+            g = GBDT(n=150, lr=0.05, depth=3, min_leaf=200).fit(Xtr, np.clip(y, ql, qh))
+            p = g.predict(X[M:M2].reshape(-1, X.shape[-1]).astype(float)).reshape(M2 - M, N)
+        p = np.where(CAND[M:M2], p, np.nan); inc[M:M2] = p; rep.append(dict(M=M, n=int(len(y)), fit=True))
+    s = CAND & FIN & np.isfinite(Y) & np.isfinite(inc); out = dict(model=model, months=rep)
+    for nm, a, b in [('IS', IS0, OOS0), ('OOS', OOS0, END)]:
+        m = s.copy(); m[:a] = False; m[b:] = False
+        out[f'ic_{nm}'] = float(spearman(inc[m], Y[m])) if m.sum() > 100 else None; out[f'rows_{nm}'] = int(m.sum())
+    return inc, out
+
+# ---------- engine
+FEE = 0.00075                       # per leg per side (RC2: 0.30% round trip over 4 leg-trades)
+def leg_cost(x, n, t, spot):        # one leg, notional x traded in hour t
+    adv = v24s[t, n] if spot else v24f[t, n]; y = 1.0 if spot else 0.46; hs = hs_s[n] if spot else hs_f[n]
+    if not adv > 0: return x * (FEE + hs) * 3
+    return x * (FEE + hs + y * np.nan_to_num(sig_d[t, n], nan=0.05) * np.sqrt(x / adv))
+def rt_cost_rate(t):                # round-trip cost per unit notional for a typical hourly slice (gate)
+    q = 0.03 * np.minimum(sq1[t], fq1[t])
+    imp = np.nan_to_num(sig_d[t], nan=0.05) * (1.0 * np.sqrt(q / np.maximum(v24s[t], 1)) + 0.46 * np.sqrt(q / np.maximum(v24f[t], 1)))
+    return 2 * (2 * FEE + hs_s + hs_f + imp)
+
+SUMS = {}
+def sum_n(nh):
+    if nh not in SUMS: SUMS[nh] = cs_ev - shift(cs_ev, nh, 0.0)
+    return SUMS[nh]
+def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mult=2.0, cost_mult=1.0, start=IS0, end=END, gate=True, add_rules=True,
+        entry=None, basis_thr=None, exit_h=24, oi_drop=0.9, log_from=None):
+    tlog = []
+    cand = CAND if entry is None else (CAND & (r8 < -entry) & (basis <= -basis_thr))
+    sx = sum_n(exit_h)
+    q = np.zeros(N); locked = np.zeros(N, bool); last_add_r8 = np.zeros(N)
+    pnl = np.zeros(end - start); fund_t = np.zeros(end - start); cost_t = np.zeros(end - start); ntl_t = np.zeros(end - start)
+    pc = np.zeros(N); fcn = np.zeros(N); ccn = np.zeros(N); traded = 0.0; episodes = 0; ep_open = np.zeros(N, bool); ep_pnl = np.zeros(N); ep_list = []
+    for i, t in enumerate(range(start, end)):
+        px_f, px_s = fc1[t], sc1[t]
+        held = q > 0
+        if held.any():                                                  # funding at the start of hour t on the position held into it
+            ntl = q * np.nan_to_num(px_f)
+            e = ev[t]; m = held & (e != 0)
+            own = k * 0.01 * ntl / np.where(oi1[t] > 0, oi1[t], np.inf) * np.where(ivh[t] > 0, ivh[t], 8) / 8
+            f = np.where(m, (-e - own) * ntl, 0.0); fund_t[i] = f.sum(); ep_pnl += f; fcn += f
+        # exits / locks
+        lock_now = held & ((sx[t] > 0) | (t >= dl) | ((r8[t] > -float(EXIT_R8)) if EXIT_R8 is not None else False))
+        locked |= lock_now
+        capt = np.minimum(oi_frac * np.nan_to_num(oi1[t]), vol_frac * np.minimum(v24s[t], v24f[t]))
+        step = pov * np.nan_to_num(np.minimum(sq1[t], fq1[t]))
+        tgt = q * np.nan_to_num(px_f)
+        # unwind locked or over-capacity
+        cur = q * np.nan_to_num(px_f)
+        red = np.where(locked, np.minimum(cur, step), np.where(cur > capt * 1.0001, np.minimum(cur - capt, step), 0.0))
+        red = np.where(valid[t], red, 0.0)
+        # entries / adds
+        add = np.zeros(N)
+        if gate:
+            ok = cand[t] & ~locked & (t < dl) & np.isfinite(inc[t]) & (inc[t] >= mult * rt_cost_rate(t) * cost_mult)
+        else:
+            ok = cand[t] & ~locked & (t < dl)
+        if add_rules:
+            ok &= ~held | (r8[t] <= last_add_r8)                         # not narrowed since last add
+            doi8 = oi1[t] / np.where(shift_oi8[t] > 0, shift_oi8[t], np.nan)
+            ok &= ~held | ~(doi8 < oi_drop)
+        room = np.maximum(0.0, capt - cur)
+        add = np.where(ok, np.minimum(room, step), 0.0)
+        tot_room = max(0.0, min(inv, usdt) - (cur.sum() - red.sum()))
+        if add.sum() > tot_room and add.sum() > 0: add *= tot_room / add.sum()
+        dq = (add - red) / np.where(px_f > 0, px_f, np.nan); dq = np.nan_to_num(dq)
+        c = 0.0
+        for n in np.nonzero(np.abs(dq) > 0)[0]:
+            x = abs(dq[n]) * np.nan_to_num(fc[t, n], nan=px_f[n]); cc = (leg_cost(x, n, t, True) + leg_cost(x, n, t, False)) * cost_mult; c += cc; ep_pnl[n] -= cc; ccn[n] += cc; traded += x
+        cost_t[i] = c
+        newly = (q == 0) & (dq > 0); episodes += int(newly.sum()); ep_open |= newly
+        last_add_r8 = np.where(add > 0, r8[t], last_add_r8)
+        q_before = q.copy()
+        q = np.maximum(0.0, q + dq)
+        closed = ep_open & (q <= 1e-12)
+        for n in np.nonzero(closed)[0]: ep_list.append(ep_pnl[n]); ep_pnl[n] = 0.0
+        ep_open &= ~closed; locked &= q > 0
+        # mark-to-market of the pair over hour t (close t-1 -> close t)
+        dp = SIGN * (np.nan_to_num(fc[t] - fc1[t]) - np.nan_to_num(sc[t] - sc1[t]))
+        mtm = q_before * dp; ep_pnl += mtm; pc += mtm          # trades execute at the close of hour t: new qty has no MTM in hour t, sold qty bears it
+        pnl[i] = fund_t[i] - c + mtm.sum(); ntl_t[i] = (q * np.nan_to_num(fc[t])).sum()
+        if log_from is not None and t >= log_from:
+            held_now = np.nonzero(q > 0)[0]
+            tlog.append(dict(t=int(t), targets={COINS[n]: float(q[n]) for n in held_now}, opened=[COINS[n] for n in np.nonzero(newly)[0]],
+                             locked=[COINS[n] for n in np.nonzero(locked & (q > 0))[0]], adds=[COINS[n] for n in np.nonzero(add > 0)[0]], marks={COINS[n]: float(fc[t, n]) for n in held_now}))
+    cum = np.cumsum(pnl)
+    daily = np.add.reduceat(pnl, np.arange(0, len(pnl), 24))
+    if log_from is not None: return dict(tlog=tlog, cum=np.cumsum(pnl), ntl=ntl_t)
+    return dict(daily=daily, cum=cum, ntl=ntl_t, fund=fund_t.sum(), cost=cost_t.sum(), pair=float(cum[-1] - fund_t.sum() + cost_t.sum()), net=float(cum[-1]), traded=traded,
+                episodes=episodes, win=float(np.mean(np.array(ep_list) > 0)) if ep_list else None, end_ntl=float(ntl_t[-1]), avg_ntl=float(ntl_t.mean()), max_ntl=float(ntl_t.max()), pair_coin=pc, fund_coin=fcn, cost_coin=ccn)
+shift_oi8 = shift(oih, 9)

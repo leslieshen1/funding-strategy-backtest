@@ -1,0 +1,51 @@
+{
+ "name": "binance-2y-v1",
+ "built_utc": "2026-11-29T18:19:03.390655+00:00",
+ "window_utc": {
+  "warmup": "2024-10-01→2024-10-31",
+  "in_sample": "2024-11-01→2025-10-31",
+  "out_of_sample": "2025-11-01→2026-10-31",
+  "end_exclusive": "2026-11-01T00:00Z"
+ },
+ "venue": "Binance USDT spot × Binance USDT-M perpetual（同一标的）",
+ "sources": {
+  "datahub": "Aurabit datahub /v1/instruments, /v1/klines (spot trade 1h, usdm trade 1h, usdm premium 1h), /v1/funding — 拉取于 2026-11-30",
+  "binance_vision": "data.binance.vision futures/um monthly markPriceKlines 1h; daily metrics（5 分钟持仓量）— 拉取于 2026-11-30"
+ },
+ "counts": {
+  "pairs": 439,
+  "panel_rows": 8017896,
+  "hours": 18264,
+  "funding_rows": 1344685
+ },
+ "files": {
+  "panel_1h.parquet": {
+   "bytes": 517482001,
+   "sha256": "3d9015997056f47d5e9a4fbb0d1d512b80602e89ba4a474c0287d30f6d39a35e"
+  },
+  "funding.parquet": {
+   "bytes": 17844361,
+   "sha256": "ae79825d61e99e0370be7d258f7d8c886958b9b0b8bc1e6d47ed7d793cf3d7e4"
+  },
+  "universe.csv": {
+   "bytes": 66082,
+   "sha256": "7981a5266b3982af983dc70f59c4da14eb40b4d0b793fbbcc841ade481a84ebf"
+  },
+  "coverage_by_pair.csv": {
+   "bytes": 49475,
+   "sha256": "4124c019fdf787561deaa07dd816d406250d0d854d9332d60ff211e2e2b920b3"
+  },
+  "AUDIT.json": {
+   "bytes": 3786,
+   "sha256": "12d0e9a3efee38e981bccb0c30bd11bf2d002b915b300ef1237d15b26207b94e"
+  },
+  "CROSSCHECK_RC2.json": {
+   "bytes": 823,
+   "sha256": "d7560b0959b75b428ab4e06f0a4cb4c94671cb16b0c8b4875aa07c653cf40a3f"
+  }
+ },
+ "raw_files": 5267,
+ "revisions": [
+  "2026-11-30：panel 新增 spot_stale / perp_stale（零成交小时价格为沿用值）；universe 新增 spot_units / qty_ratio；funding 新增 in_perp_listing"
+ ]
+}

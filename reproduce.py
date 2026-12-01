@@ -25,6 +25,8 @@ STEPS = [
     ('spot_collateral.py', ['SPOT_COLLATERAL.csv']),
     ('pos_entry_exit.py', ['POS_ENTRY_EXIT.csv']),
     ('positive_leverage.py', ['POSITIVE_LEVERAGE.csv']),
+    ('idle_conversion.py', ['IDLE_CONVERSION.csv']),
+    ('idle_conversion.py excl', ['IDLE_CONVERSION_EXCL_NEG.csv']),
     ('deep_posrule.py', ['DEEP_POSRULE.csv']),
     ('beat_hold.py', ['BEAT_HOLD.csv']),
     ('zero_cost_baskets.py', ['ZERO_COST_BASKETS.csv']),

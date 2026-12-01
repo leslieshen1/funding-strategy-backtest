@@ -90,6 +90,7 @@ python reproduce.py --work-dir ../funding-replay-001
 | 现货作合约保证金（统一账户）的组合影响（单独运行 `python spot_collateral.py`） | `results/SPOT_COLLATERAL.csv` | |
 | 正向借 USDT 加杠杆：一直加 / 只在资金费高于借款利率 + 3 个百分点时加（单独运行 `python positive_leverage.py`） | `results/POSITIVE_LEVERAGE.csv` | |
 | 闲置借币换成 USDT 做正向（卖币 + 多该币永续，卖币款买 BTC/ETH 做正向）；`excl` 版本剔除负向当天已持有的币，避免重复计算 | `results/IDLE_CONVERSION.csv`、`results/IDLE_CONVERSION_EXCL_NEG.csv` | |
+| 12-01 新规则：卖币款买 BTC/ETH 做正向、牛市有条件借 U，以及抵押余量（单独运行 `python new_rules_combined.py`） | `results/NEW_RULES_COMBINED.csv` | |
 | 正向进出场条件（BTC/ETH/BNB/SOL/XRP/HYPE） | `results/POS_ENTRY_EXIT.csv` | |
 | 正向 119 组选币 / 择时 | `results/EXPLORE_select.csv` | |
 | 负向参数面、退出窗口、容量、滚动前推选参 | `results/DEEPNEG_*_gbdt.jsonl`、`results/DEEPNEG_summary.txt` | 参数面用放宽候选范围训练的模型，基准为 828 万 / 1099 万 |

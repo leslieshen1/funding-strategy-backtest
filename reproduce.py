@@ -27,6 +27,7 @@ STEPS = [
     ('positive_leverage.py', ['POSITIVE_LEVERAGE.csv']),
     ('idle_conversion.py', ['IDLE_CONVERSION.csv']),
     ('idle_conversion.py excl', ['IDLE_CONVERSION_EXCL_NEG.csv']),
+    ('new_rules_combined.py', ['NEW_RULES_COMBINED.csv']),
     ('deep_posrule.py', ['DEEP_POSRULE.csv']),
     ('beat_hold.py', ['BEAT_HOLD.csv']),
     ('zero_cost_baskets.py', ['ZERO_COST_BASKETS.csv']),

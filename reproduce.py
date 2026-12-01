@@ -24,6 +24,7 @@ STEPS = [
     ('tables.py', ['INCOME_DECOMPOSITION.csv', 'MARGIN_OCCUPANCY.csv', 'POSITIVE_RATIO.csv']),
     ('spot_collateral.py', ['SPOT_COLLATERAL.csv']),
     ('pos_entry_exit.py', ['POS_ENTRY_EXIT.csv']),
+    ('positive_leverage.py', ['POSITIVE_LEVERAGE.csv']),
     ('deep_posrule.py', ['DEEP_POSRULE.csv']),
     ('beat_hold.py', ['BEAT_HOLD.csv']),
     ('zero_cost_baskets.py', ['ZERO_COST_BASKETS.csv']),

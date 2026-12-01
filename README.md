@@ -88,6 +88,7 @@ python reproduce.py --work-dir ../funding-replay-001
 | 极端正费率事件 | `results/EXTREME_POS.csv` | |
 | 正向进出场条件（BTC/ETH/BNB/SOL/XRP/HYPE，单独运行 `python pos_entry_exit.py`） | `results/POS_ENTRY_EXIT.csv` | |
 | 现货作合约保证金（统一账户）的组合影响（单独运行 `python spot_collateral.py`） | `results/SPOT_COLLATERAL.csv` | |
+| 正向借 USDT 加杠杆：一直加 / 只在资金费高于借款利率 + 3 个百分点时加（单独运行 `python positive_leverage.py`） | `results/POSITIVE_LEVERAGE.csv` | |
 | 正向进出场条件（BTC/ETH/BNB/SOL/XRP/HYPE） | `results/POS_ENTRY_EXIT.csv` | |
 | 正向 119 组选币 / 择时 | `results/EXPLORE_select.csv` | |
 | 负向参数面、退出窗口、容量、滚动前推选参 | `results/DEEPNEG_*_gbdt.jsonl`、`results/DEEPNEG_summary.txt` | 参数面用放宽候选范围训练的模型，基准为 828 万 / 1099 万 |

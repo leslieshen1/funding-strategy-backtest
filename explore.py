@@ -32,7 +32,7 @@ def sim(uni='btceth', filt=None, weight='cap', freq='MS', oi_cap=0.025, adv_cap=
         bud = b * L / OCC(lev, buffer)
         if coll is not None:                                                    # borrowed coins (haircut applied) cover the short-perp margin first
             cc = float(coll.get(d, 0.0)); need = (1 / lev) * (1 + buffer)
-            bud = b if need * b <= cc else (b + cc) / (1 + need)
+            bud = b * L if need * b * L <= cc else (b * L + cc) / (1 + need)      # L > 1: borrowed USDT also buys spot (spot is the margin)
         adv = np.minimum(np.nan_to_num(P.advs.loc[d].values), np.nan_to_num(P.advf.loc[d].values)); cap = np.minimum(oi_cap * np.nan_to_num(P.oi.loc[d].values), adv_cap * adv)
         if d in reb:
             u = universe(uni, d) & (adv > 0)
@@ -62,7 +62,7 @@ def sim(uni='btceth', filt=None, weight='cap', freq='MS', oi_cap=0.025, adv_cap=
         else:
             st = sum(Nn[I[c]] * y for c, y in STAKE.items() if c in I) / 365 if stake else 0.0
         if coll is not None:
-            mu = max(0.0, Nn.sum() * (1 / lev) * (1 + buffer) - float(coll.get(d, 0.0))); margin = mu; idle = max(0.0, b - Nn.sum() - mu)
+            mu = max(0.0, Nn.sum() * (1 / lev) * (1 + buffer) - float(coll.get(d, 0.0))); margin = mu; idle = max(0.0, b * L - Nn.sum() - mu)
         else:
             margin = Nn.sum() * (OCC(lev, buffer) - 1); idle = max(0.0, b * L - Nn.sum() * OCC(lev, buffer))
         bfi = (margin + idle) * bf / 365; bor = -(max(0.0, (L - 1) * b)) * borrow_rate / 365

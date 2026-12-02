@@ -116,9 +116,14 @@ def sum_n(nh):
     return SUMS[nh]
 def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mult=2.0, cost_mult=1.0, start=IS0, end=END, gate=True, add_rules=True,
         entry=None, basis_thr=None, exit_h=24, oi_drop=0.9, log_from=None,
-        exit_r8=None, exit_basis=None, max_hold_h=None):
+        exit_r8=None, exit_basis=None, max_hold_h=None, add_mode=None):
     """Extra exits (default off, results unchanged): exit_r8 -> lock when the latest settled r8 > -exit_r8;
-    exit_basis -> lock when the perp discount has converged to basis > exit_basis; max_hold_h -> lock after that many hours."""
+    exit_basis -> lock when the perp discount has converged to basis > exit_basis; max_hold_h -> lock after that many hours.
+    add_mode (replaces the RC2 add guard when set; default None = add_rules behaviour):
+      'tol:x'          add while r8 has narrowed by less than a fraction x from the last add (x=0 is RC2's rule)
+      'hurdle:m'       adds need predicted income >= m x round-trip cost (entries keep `mult`)
+      'size_inc:k[:r]' target = capacity x min(1, predicted income / (k x cost)); ':r' also trims positions above target
+      'size_r8:x[:r]'  target = capacity x min(1, -r8 / x)                     ; ':r' also trims positions above target"""
     tlog = []
     cand = CAND if entry is None else (CAND & (r8 < -entry) & (basis <= -basis_thr))
     sx = sum_n(exit_h)
@@ -144,7 +149,14 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
         tgt = q * np.nan_to_num(px_f)
         # unwind locked or over-capacity
         cur = q * np.nan_to_num(px_f)
-        red = np.where(locked, np.minimum(cur, step), np.where(cur > capt * 1.0001, np.minimum(cur - capt, step), 0.0))
+        am = add_mode.split(':') if add_mode else None
+        if am and am[0] in ('size_inc', 'size_r8'):
+            sc_ = (np.clip(inc[t] / (float(am[1]) * rt_cost_rate(t) * cost_mult), 0, 1) if am[0] == 'size_inc' else np.clip(-r8[t] / float(am[1]), 0, 1))
+            capt_t = np.where(np.isfinite(sc_), capt * np.nan_to_num(sc_), capt)                  # no signal -> keep, never force a trim
+            trim = len(am) > 2 and am[2] == 'r'
+        else:
+            capt_t, trim = capt, False
+        red = np.where(locked, np.minimum(cur, step), np.where(cur > (capt_t if trim else capt) * 1.0001, np.minimum(cur - (capt_t if trim else capt), step), 0.0))
         red = np.where(valid[t], red, 0.0)
         # entries / adds
         add = np.zeros(N)
@@ -152,11 +164,15 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
             ok = cand[t] & ~locked & (t < dl) & np.isfinite(inc[t]) & (inc[t] >= mult * rt_cost_rate(t) * cost_mult)
         else:
             ok = cand[t] & ~locked & (t < dl)
-        if add_rules:
+        if am and am[0] == 'tol':
+            ok &= ~held | (r8[t] <= last_add_r8 * (1 - float(am[1])))        # narrowed by less than x since the last add
+        elif am and am[0] == 'hurdle':
+            ok &= ~held | (np.nan_to_num(inc[t], nan=-1) >= float(am[1]) * rt_cost_rate(t) * cost_mult)
+        elif am is None and add_rules:
             ok &= ~held | (r8[t] <= last_add_r8)                         # not narrowed since last add
             doi8 = oi1[t] / np.where(shift_oi8[t] > 0, shift_oi8[t], np.nan)
             ok &= ~held | ~(doi8 < oi_drop)
-        room = np.maximum(0.0, capt - cur)
+        room = np.maximum(0.0, capt_t - cur)
         add = np.where(ok, np.minimum(room, step), 0.0)
         tot_room = max(0.0, min(inv, usdt) - (cur.sum() - red.sum()))
         if add.sum() > tot_room and add.sum() > 0: add *= tot_room / add.sum()

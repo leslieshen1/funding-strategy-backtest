@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent
 GRIDS = {'core': 27, 'exit': 4, 'cap': 6}
 GRID_FILES = [f'DEEPNEG_{part}_gbdt.jsonl' for part in GRIDS]
 WF = 'wf.py ' + ' '.join('results/' + name for name in GRID_FILES)
+STDOUT_STEPS = {'neg_grid2_wf.py', 'final_v3_stress.py'}
 # In execution order. Outputs are paths relative to results/.
 STEPS = [
     ('build_from_datapack.py', []),
@@ -28,6 +29,16 @@ STEPS = [
     ('idle_conversion.py', ['IDLE_CONVERSION.csv']),
     ('idle_conversion.py excl', ['IDLE_CONVERSION_EXCL_NEG.csv']),
     ('new_rules_combined.py', ['NEW_RULES_COMBINED.csv']),
+    ('neg_grid2.py entry', ['NEGGRID2_entry.jsonl']),
+    ('neg_grid2.py exit', ['NEGGRID2_exit.jsonl']),
+    ('neg_grid2.py scale', ['NEGGRID2_scale.jsonl']),
+    ('neg_grid2.py adds', ['NEGGRID2_adds.jsonl']),
+    ('neg_grid2.py combo', ['NEGGRID2_combo.jsonl']),
+    ('pos_grid2.py panel', ['POSGRID2_panel.csv']),
+    ('pos_grid2.py history', ['POSGRID2_history.csv']),
+    ('final_v3.py', ['FINAL_V3.csv']),
+    ('neg_grid2_wf.py', ['NEGGRID2_summary.txt']),
+    ('final_v3_stress.py', ['FINAL_V3_stress.txt']),
     ('deep_posrule.py', ['DEEP_POSRULE.csv']),
     ('beat_hold.py', ['BEAT_HOLD.csv']),
     ('zero_cost_baskets.py', ['ZERO_COST_BASKETS.csv']),
@@ -65,7 +76,7 @@ def main():
         if not (ROOT / command.split()[0]).is_file():
             raise FileNotFoundError(command.split()[0])
         if args.list:
-            if command == WF:
+            if command == WF or command in STDOUT_STEPS:
                 print(f'python {command} > results/{names[0]}')
             else:
                 print(f'python {command}', ', '.join('results/' + name for name in names), sep='    ')
@@ -94,8 +105,8 @@ def main():
     for command, names in STEPS:
         print(f'>>> {command}', flush=True)
         result = subprocess.run([sys.executable, *command.split()], cwd=work, env=env,
-                                check=True, stdout=subprocess.PIPE if command == WF else None)
-        if command == WF:
+                                check=True, stdout=subprocess.PIPE if (command == WF or command in STDOUT_STEPS) else None)
+        if command == WF or command in STDOUT_STEPS:
             (work / 'results' / names[0]).write_bytes(result.stdout)
         for name in names:
             if not (work / 'results' / name).stat().st_size:

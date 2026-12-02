@@ -115,11 +115,14 @@ def sum_n(nh):
     if nh not in SUMS: SUMS[nh] = cs_ev - shift(cs_ev, nh, 0.0)
     return SUMS[nh]
 def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mult=2.0, cost_mult=1.0, start=IS0, end=END, gate=True, add_rules=True,
-        entry=None, basis_thr=None, exit_h=24, oi_drop=0.9, log_from=None):
+        entry=None, basis_thr=None, exit_h=24, oi_drop=0.9, log_from=None,
+        exit_r8=None, exit_basis=None, max_hold_h=None):
+    """Extra exits (default off, results unchanged): exit_r8 -> lock when the latest settled r8 > -exit_r8;
+    exit_basis -> lock when the perp discount has converged to basis > exit_basis; max_hold_h -> lock after that many hours."""
     tlog = []
     cand = CAND if entry is None else (CAND & (r8 < -entry) & (basis <= -basis_thr))
     sx = sum_n(exit_h)
-    q = np.zeros(N); locked = np.zeros(N, bool); last_add_r8 = np.zeros(N)
+    q = np.zeros(N); locked = np.zeros(N, bool); last_add_r8 = np.zeros(N); ep_t0 = np.zeros(N, np.int64)
     pnl = np.zeros(end - start); fund_t = np.zeros(end - start); cost_t = np.zeros(end - start); ntl_t = np.zeros(end - start)
     pc = np.zeros(N); fcn = np.zeros(N); ccn = np.zeros(N); traded = 0.0; episodes = 0; ep_open = np.zeros(N, bool); ep_pnl = np.zeros(N); ep_list = []
     for i, t in enumerate(range(start, end)):
@@ -132,6 +135,9 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
             f = np.where(m, (-e - own) * ntl, 0.0); fund_t[i] = f.sum(); ep_pnl += f; fcn += f
         # exits / locks
         lock_now = held & ((sx[t] > 0) | (t >= dl) | ((r8[t] > -float(EXIT_R8)) if EXIT_R8 is not None else False))
+        if exit_r8 is not None: lock_now |= held & (r8[t] > -exit_r8)
+        if exit_basis is not None: lock_now |= held & (basis[t] > exit_basis)
+        if max_hold_h is not None: lock_now |= held & (t - ep_t0 >= max_hold_h)
         locked |= lock_now
         capt = np.minimum(oi_frac * np.nan_to_num(oi1[t]), vol_frac * np.minimum(v24s[t], v24f[t]))
         step = pov * np.nan_to_num(np.minimum(sq1[t], fq1[t]))
@@ -160,6 +166,7 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
             x = abs(dq[n]) * np.nan_to_num(fc[t, n], nan=px_f[n]); cc = (leg_cost(x, n, t, True) + leg_cost(x, n, t, False)) * cost_mult; c += cc; ep_pnl[n] -= cc; ccn[n] += cc; traded += x
         cost_t[i] = c
         newly = (q == 0) & (dq > 0); episodes += int(newly.sum()); ep_open |= newly
+        ep_t0 = np.where(newly, t, ep_t0)
         last_add_r8 = np.where(add > 0, r8[t], last_add_r8)
         q_before = q.copy()
         q = np.maximum(0.0, q + dq)

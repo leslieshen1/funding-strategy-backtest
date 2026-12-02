@@ -1,0 +1,8 @@
+same capacity (OI5/POV3/VOL5) configs 43 IS/OOS rank corr 0.59
+  walk-forward look 90d: OOS 1511万, distinct picks 2, most picked {"add_rules": false, "basis_thr": 0.003, "entry": 0.001, "exit_h": 24, "mult": 2.0}
+  walk-forward look 180d: OOS 1511万, distinct picks 2, most picked {"add_rules": false, "basis_thr": 0.003, "entry": 0.001, "exit_h": 24, "mult": 2.0}
+  walk-forward look 365d: OOS 1506万, distinct picks 2, most picked {"add_rules": false, "basis_thr": 0.003, "entry": 0.001, "exit_h": 24, "mult": 2.0}
+all incl. capacity configs 76 IS/OOS rank corr 0.89
+  walk-forward look 90d: OOS 1854万, distinct picks 6, most picked {"add_rules": false, "basis_thr": 0.003, "entry": 0.001, "exit_h": 24, "mult": 2.0, "oi_frac": 0.1, "pov": 0.05, "vol_frac": 0.1}
+  walk-forward look 180d: OOS 1889万, distinct picks 4, most picked {"add_rules": false, "basis_thr": 0.003, "entry": 0.001, "exit_h": 24, "mult": 2.0, "oi_frac": 0.1, "pov": 0.05, "vol_frac": 0.1}
+  walk-forward look 365d: OOS 1912万, distinct picks 2, most picked {"basis_thr": 0.003, "entry": 0.001, "exit_h": 24, "mult": 2.0, "oi_frac": 0.2, "pov": 0.08, "vol_frac": 0.1}

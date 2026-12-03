@@ -1,5 +1,5 @@
 """Combined result of the recommended version and its comparisons (single source of the report's headline numbers, 12-03 rev.).
-Negative: N0 report rules; N3 adds sized to a target = capacity x min(1, predicted income / (6 x cost)), adds only, never trims.
+Negative: N0 report rules; N4 (forward candidate, k=4) and N3 (k=6) adds sized to a target = capacity x min(1, predicted income / (k x cost)), adds only, never trims.
 Positive (12-01 rules): budget = own USDT + sale proceeds, both from the previous day's close (no same-day look-ahead);
 BTC 75% / 25% ETH-or-WBETH held while 30-day funding > 0 (weekly); borrow to 2x when 30-day funding > 8% + 3pp; idle USDT in RWUSD 4%;
 hedge basis P&L and the final unwind of the positive leg included (explore.sim defaults).
@@ -16,7 +16,7 @@ f30 = E.fw[30][['BTCUSDT', 'ETHUSDT']].mul([0.75, 0.25]).sum(1); mon = f30.where
 PER = [('样本内', '2024-11-01', '2025-10-31'), ('样本外', '2025-11-01', '2026-10-31'), ('两年', '2024-11-01', '2026-10-31'),
        ('样本内前半', '2024-11-01', '2025-04-30'), ('样本内后半', '2025-05-01', '2025-10-31'), ('样本外前半', '2025-11-01', '2026-04-30'), ('样本外后半', '2026-05-01', '2026-10-31')]
 rows, daily = [], {}
-for nk, kw in [('N0 报告版负向', {}), ('N3 按目标加仓（k=6）', dict(add_mode='size_inc:6'))]:
+for nk, kw in [('N0 报告版负向', {}), ('N4 按目标加仓（k=4，前瞻候选）', dict(add_mode='size_inc:4')), ('N3 按目标加仓（k=6）', dict(add_mode='size_inc:6'))]:
     r = G.run(inc, **kw); neg, close, _ = neg_daily(r['cum'], r['ntl'])
     t_end = G.END - 1
     # cost of closing every negative position at the end (both legs, one slice at the last hour's volume)

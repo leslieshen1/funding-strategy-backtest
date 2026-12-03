@@ -1,0 +1,84 @@
+{
+  "account": {
+    "version": "V2",
+    "snapshot_id": "demo-0",
+    "as_of_ms": 1000,
+    "valid_until_ms": 2000,
+    "additional_negative_room_u": 20000000,
+    "reconciled": true,
+    "complete_positions": true,
+    "pending": false,
+    "wallets": {
+      "spot": {
+        "pool": "account",
+        "headroom": 20000000,
+        "senior": 0
+      },
+      "um": {
+        "pool": "account",
+        "headroom": 10000000,
+        "senior": 0
+      }
+    },
+    "pool_headroom": {
+      "account": 20000000
+    },
+    "coins": {
+      "EXAMPLE": {
+        "received_qty": 0,
+        "returned_qty": 0,
+        "sold_qty": 0,
+        "requested_not_settled_qty": 5000000,
+        "free_owned_by_strategy_qty": 0,
+        "perp_long_native_qty": 0,
+        "perp_mark_per_native_u": 1,
+        "common_step_qty": 1,
+        "hedge_tolerance_qty": 0,
+        "recall_qty": 0,
+        "stress_buyback_cash_per_coin": "1.20",
+        "buyback_quote_depth_qty": 5000000,
+        "cash_wallet": "spot",
+        "margin_wallet": "um",
+        "incremental_margin_per_coin": 1,
+        "entry_cash_cost_per_coin": "0.01"
+      }
+    },
+    "positive": {
+      "cash_wallet": "spot",
+      "margin_wallet": "um",
+      "entry_cash_per_u": 1,
+      "entry_margin_per_u": "0.4",
+      "release_cash_per_u": "0.99",
+      "release_margin_per_u": "0.4",
+      "confirmed_exit_capacity_u": 10000000,
+      "switch_cost_and_foregone_per_u": "0.005",
+      "hedges_reconciled": true,
+      "assets": {
+        "BTC": {
+          "held_u": 0
+        },
+        "WBETH": {
+          "held_u": 0
+        }
+      }
+    }
+  },
+  "signals": {
+    "version": "V2",
+    "snapshot_id": "demo-0",
+    "as_of_ms": 1000,
+    "valid_until_ms": 2000,
+    "negative": {
+      "EXAMPLE": {
+        "desired_qty": 2000000,
+        "next_total_qty": 2500000,
+        "expected_net_per_coin": "0.05",
+        "increase_allowed": true
+      }
+    },
+    "positive": {
+      "BTC": 15000000,
+      "WBETH": 5000000
+    }
+  }
+}

@@ -1,0 +1,263 @@
+[
+  {
+    "case": "requested_only",
+    "version": "V2",
+    "snapshot_id": "example-0",
+    "submission_allowed": false,
+    "status": "OK",
+    "negative": {
+      "EXAMPLE": {
+        "outstanding_qty": "0",
+        "free_qty": "0",
+        "desired_qty": "2000000",
+        "funded_total_qty": "0",
+        "coin_limited_qty": "2000000",
+        "return_from_inventory_qty": "0",
+        "recall_buyback_qty": "0",
+        "unquoted_additional_qty": "0",
+        "blocked_or_reserved_native_qty": "0",
+        "pending_borrow_credited_qty": "0",
+        "waiting_for_funds_qty": "0"
+      }
+    },
+    "positive": {
+      "BTC": {
+        "held_u": "0",
+        "funded_target_u": "10714285.71"
+      },
+      "WBETH": {
+        "held_u": "0",
+        "funded_target_u": "3571428.57"
+      }
+    },
+    "safety_deficit_u": {},
+    "positive_safety_trim_u": "0.00",
+    "positive_switch_trim_u": "0",
+    "positive_signal_trim_u": "0",
+    "positive_signal_trim_observable_now_u": "0",
+    "positive_signal_trim_outside_depth_u": "0",
+    "safety_deficit_fully_releasable": true,
+    "closing_credit_used_now_u": "0",
+    "incremental_room_u": {
+      "pool/account": "0.008",
+      "wallet/spot": "5714285.72",
+      "wallet/um": "4285714.288",
+      "negative/additional_notional": "20000000"
+    },
+    "signal_fresh": true,
+    "unconfirmed_inventory_candidates": []
+  },
+  {
+    "case": "first_million_settled",
+    "version": "V2",
+    "snapshot_id": "example-1",
+    "submission_allowed": false,
+    "status": "OK",
+    "negative": {
+      "EXAMPLE": {
+        "outstanding_qty": "1000000",
+        "free_qty": "1000000",
+        "desired_qty": "2000000",
+        "funded_total_qty": "1000000",
+        "coin_limited_qty": "1000000",
+        "return_from_inventory_qty": "0",
+        "recall_buyback_qty": "0",
+        "unquoted_additional_qty": "0",
+        "blocked_or_reserved_native_qty": "0",
+        "pending_borrow_credited_qty": "0",
+        "waiting_for_funds_qty": "0",
+        "portfolio_limited_qty": "0",
+        "next_slice_reserved_qty": "0"
+      }
+    },
+    "positive": {
+      "BTC": {
+        "held_u": "0",
+        "funded_target_u": "9530357.14"
+      },
+      "WBETH": {
+        "held_u": "0",
+        "funded_target_u": "3176785.71"
+      }
+    },
+    "safety_deficit_u": {},
+    "positive_safety_trim_u": "0.00",
+    "positive_switch_trim_u": "0",
+    "positive_signal_trim_u": "0",
+    "positive_signal_trim_observable_now_u": "0",
+    "positive_signal_trim_outside_depth_u": "0",
+    "safety_deficit_fully_releasable": true,
+    "closing_credit_used_now_u": "0",
+    "incremental_room_u": {
+      "pool/account": "0.010",
+      "wallet/spot": "6082857.15",
+      "wallet/um": "3917142.860",
+      "negative/additional_notional": "19000000"
+    },
+    "signal_fresh": true,
+    "unconfirmed_inventory_candidates": []
+  },
+  {
+    "case": "negative_opportunity_positive_already_held",
+    "version": "V2",
+    "snapshot_id": "example-2",
+    "submission_allowed": false,
+    "status": "NEGATIVE_CAPITAL_LIMITED",
+    "negative": {
+      "EXAMPLE": {
+        "outstanding_qty": "3000000",
+        "free_qty": "3000000",
+        "desired_qty": "2000000",
+        "funded_total_qty": "769230",
+        "coin_limited_qty": "0",
+        "return_from_inventory_qty": "0",
+        "recall_buyback_qty": "0",
+        "unquoted_additional_qty": "0",
+        "blocked_or_reserved_native_qty": "0",
+        "pending_borrow_credited_qty": "0",
+        "waiting_for_funds_qty": "1230770",
+        "portfolio_limited_qty": "0",
+        "conditional_qty_after_settlement": "1230770",
+        "next_slice_reserved_qty": "0E+2"
+      }
+    },
+    "positive": {
+      "BTC": {
+        "held_u": "9750000",
+        "funded_target_u": "7875000.00"
+      },
+      "WBETH": {
+        "held_u": "3250000",
+        "funded_target_u": "2625000.00"
+      }
+    },
+    "safety_deficit_u": {},
+    "positive_safety_trim_u": "0.00",
+    "positive_switch_trim_u": "2500000.00",
+    "positive_signal_trim_u": "0",
+    "positive_signal_trim_observable_now_u": "0",
+    "positive_signal_trim_outside_depth_u": "0",
+    "safety_deficit_fully_releasable": true,
+    "closing_credit_used_now_u": "0",
+    "incremental_room_u": {
+      "pool/account": "1.70",
+      "wallet/spot": "69231.70",
+      "wallet/um": "230770.0",
+      "negative/additional_notional": "19230770"
+    },
+    "signal_fresh": true,
+    "unconfirmed_inventory_candidates": []
+  },
+  {
+    "case": "positive_trim_in_flight",
+    "version": "V2",
+    "snapshot_id": "example-3",
+    "submission_allowed": false,
+    "status": "WAIT_FRESH_RECONCILED_SNAPSHOT",
+    "negative": {},
+    "positive": {},
+    "recalls_to_review": {},
+    "signal_fresh": true,
+    "unconfirmed_inventory_candidates": []
+  },
+  {
+    "case": "confirmed_funds_rechecked",
+    "version": "V2",
+    "snapshot_id": "example-4",
+    "submission_allowed": false,
+    "status": "OK",
+    "negative": {
+      "EXAMPLE": {
+        "outstanding_qty": "3000000",
+        "free_qty": "3000000",
+        "desired_qty": "2000000",
+        "funded_total_qty": "2000000",
+        "coin_limited_qty": "0",
+        "return_from_inventory_qty": "0",
+        "recall_buyback_qty": "0",
+        "unquoted_additional_qty": "0",
+        "blocked_or_reserved_native_qty": "0",
+        "pending_borrow_credited_qty": "0",
+        "waiting_for_funds_qty": "0",
+        "portfolio_limited_qty": "0",
+        "next_slice_reserved_qty": "500000"
+      }
+    },
+    "positive": {
+      "BTC": {
+        "held_u": "6750000",
+        "funded_target_u": "6750000"
+      },
+      "WBETH": {
+        "held_u": "2250000",
+        "funded_target_u": "2250000"
+      }
+    },
+    "safety_deficit_u": {},
+    "positive_safety_trim_u": "0.00",
+    "positive_switch_trim_u": "0",
+    "positive_signal_trim_u": "0",
+    "positive_signal_trim_observable_now_u": "0",
+    "positive_signal_trim_outside_depth_u": "0",
+    "safety_deficit_fully_releasable": true,
+    "closing_credit_used_now_u": "0",
+    "incremental_room_u": {
+      "pool/account": "1180000.00",
+      "wallet/spot": "2080000.00",
+      "wallet/um": "500000.0",
+      "negative/additional_notional": "18000000"
+    },
+    "signal_fresh": true,
+    "unconfirmed_inventory_candidates": []
+  },
+  {
+    "case": "partial_recall_cash_short",
+    "version": "V2",
+    "snapshot_id": "example-5",
+    "submission_allowed": false,
+    "status": "REPAIR_FIRST",
+    "negative": {
+      "EXAMPLE": {
+        "outstanding_qty": "3000000",
+        "free_qty": "1000000",
+        "desired_qty": "2000000",
+        "funded_total_qty": "1200000",
+        "coin_limited_qty": "0",
+        "return_from_inventory_qty": "1000000",
+        "recall_buyback_qty": "800000",
+        "unquoted_additional_qty": "0",
+        "blocked_or_reserved_native_qty": "0",
+        "pending_borrow_credited_qty": "0",
+        "waiting_for_funds_qty": "0"
+      }
+    },
+    "positive": {
+      "BTC": {
+        "held_u": "6750000",
+        "funded_target_u": "6295454.54"
+      },
+      "WBETH": {
+        "held_u": "2250000",
+        "funded_target_u": "2098484.84"
+      }
+    },
+    "safety_deficit_u": {
+      "wallet/spot": "600000.00"
+    },
+    "positive_safety_trim_u": "606060.61",
+    "positive_switch_trim_u": "0",
+    "positive_signal_trim_u": "0",
+    "positive_signal_trim_observable_now_u": "0",
+    "positive_signal_trim_outside_depth_u": "0",
+    "safety_deficit_fully_releasable": true,
+    "closing_credit_used_now_u": "0",
+    "incremental_room_u": {
+      "pool/account": "3200000.00",
+      "wallet/spot": "-600000.00",
+      "wallet/um": "2500000.0",
+      "negative/additional_notional": "20000000"
+    },
+    "signal_fresh": true,
+    "unconfirmed_inventory_candidates": []
+  }
+]

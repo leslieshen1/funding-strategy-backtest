@@ -57,6 +57,8 @@ STEPS = [
     ('final_v4.py', ['FINAL_V4.csv', 'FINAL_V4_DAILY.csv']),
     ('final_v5_checks.py', ['FINAL_V5_CHECKS.csv', 'FINAL_V5_MONTHLY.csv']),
     ('test_results.py', []),
+    ('capital_scenarios.py', ['CAPITAL_PRIORITY_SCENARIOS.json']),
+    ('test_capital_priority.py', []),
 ]
 
 

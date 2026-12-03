@@ -40,6 +40,7 @@ STEPS = [
     ('add_rules_study.py', ['ADD_RULES.csv']),
     ('pos_best.py', ['POS_BEST_panel.csv', 'POS_BEST_history.csv']),
     ('final_v4.py', ['FINAL_V4.csv']),
+    ('final_v5_checks.py', ['FINAL_V5_CHECKS.csv', 'FINAL_V5_MONTHLY.csv']),
     ('neg_grid2_wf.py', ['NEGGRID2_summary.txt']),
     ('final_v3_stress.py', ['FINAL_V3_stress.txt']),
     ('deep_posrule.py', ['DEEP_POSRULE.csv']),

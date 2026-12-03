@@ -10,8 +10,8 @@ sys.path.insert(0, '.')
 import explore as E
 BF = 0.03
 z = np.load('data/NEG_gbdt_main.npz'); hrs = pd.date_range('2024-11-01', periods=len(z['cum']), freq='h', tz='UTC')
-neg = pd.Series(np.diff(np.r_[0, z['cum']]), index=hrs).resample('D').sum(); negm = pd.Series(z['ntl'], index=hrs).resample('D').max()
-days = pd.date_range('2024-10-01', '2026-10-31', freq='D', tz='UTC'); negm = negm.reindex(days).fillna(0)
+from budget import neg_daily, prev
+neg, close, _ = neg_daily(z['cum'], z['ntl']); days = close.index; negm = prev(close)          # previous-day close only
 B_OLD = (2e7 - negm).clip(lower=0)                                          # old: negative margin all from USDT
 def combined(budget, coll):
     E.B = budget

@@ -43,7 +43,11 @@ def outcomes(hor=168):
     for u in range(T - 1, -1, -1): nxt[u] = np.where(W[u], u, nxt[u + 1])
     tt = np.arange(T)[:, None]; end = np.minimum(nxt[np.minimum(np.arange(T) + 1, T)], tt + hor); fin = end <= T - 1; e = np.minimum(end, T - 1)
     fund = -(np.take_along_axis(cs_ev, e, 0) - cs_ev)
-    bnow = SIGN * (fc - sc) / np.where(sc > 0, sc, np.nan); dbas = np.take_along_axis(bnow, e, 0) - basis
+    bnow = SIGN * (fc - sc) / np.where(sc > 0, sc, np.nan)
+    # basis change from the simulated fill (close of hour t) to the exit hour. LABEL_ALIGN=legacy reproduces the pre-12-03 label,
+    # which started one hour earlier (close of t-1) and so credited the entry hour's basis move that the engine never earns.
+    start = basis if os.environ.get('LABEL_ALIGN') == 'legacy' else bnow
+    dbas = np.take_along_axis(bnow, e, 0) - start
     return fund + np.nan_to_num(dbas, nan=0.0), end, fin
 Y, ENDH, FIN = outcomes()
 ENTRY_THR = float(os.environ.get('ENTRY_THR', '0.001')); BASIS_THR = float(os.environ.get('BASIS_THR', '0.003')); EXIT_R8 = os.environ.get('EXIT_R8')

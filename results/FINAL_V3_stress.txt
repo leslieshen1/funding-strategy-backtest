@@ -1,9 +1,9 @@
 压力测试：加仓保护去掉（N1）是否在更差的成本假设下仍好于报告版（N0）。单位万，样本内 / 样本外 / 样本外前半 / 样本外后半
-成本×1.5         N0  IS    645  OOS    941  OOS前半    671  OOS后半    269  maxdd   -55
-成本×1.5         N1  IS    764  OOS   1275  OOS前半    906  OOS后半    369  maxdd   -69
-自身影响 k=4       N0  IS    680  OOS    947  OOS前半    665  OOS后半    282  maxdd   -48
-自身影响 k=4       N1  IS    764  OOS   1183  OOS前半    837  OOS后半    346  maxdd   -65
-成本×1.5 且 k=4   N0  IS    548  OOS    818  OOS前半    580  OOS后半    238  maxdd   -55
-成本×1.5 且 k=4   N1  IS    605  OOS    985  OOS前半    693  OOS后半    292  maxdd   -70
-基准             N0  IS    804  OOS   1100  OOS前半    777  OOS后半    323  maxdd   -48
-基准             N1  IS    969  OOS   1526  OOS前半   1085  OOS后半    440  maxdd   -64
+成本×1.5         N0  IS    630  OOS    925  OOS前半    651  OOS后半    274  maxdd   -55
+成本×1.5         N1  IS    749  OOS   1255  OOS前半    897  OOS后半    358  maxdd   -69
+自身影响 k=4       N0  IS    682  OOS    942  OOS前半    664  OOS后半    278  maxdd   -51
+自身影响 k=4       N1  IS    769  OOS   1187  OOS前半    841  OOS后半    346  maxdd   -65
+成本×1.5 且 k=4   N0  IS    537  OOS    810  OOS前半    565  OOS后半    245  maxdd   -55
+成本×1.5 且 k=4   N1  IS    596  OOS    972  OOS前半    689  OOS后半    283  maxdd   -70
+基准             N0  IS    803  OOS   1090  OOS前半    773  OOS后半    318  maxdd   -50
+基准             N1  IS    969  OOS   1522  OOS前半   1083  OOS后半    439  maxdd   -64

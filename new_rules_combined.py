@@ -17,7 +17,8 @@ days = pd.date_range('2024-10-01', '2026-10-31', freq='D', tz='UTC')
 coll = pd.Series(1e12, index=days)
 z = np.load('data/NEG_gbdt_main.npz'); hrs = pd.date_range('2024-11-01', periods=len(z['cum']), freq='h', tz='UTC')
 neg = pd.Series(np.diff(np.r_[0, z['cum']]), index=hrs).resample('D').sum()
-negm = pd.Series(z['ntl'], index=hrs).resample('D').max().reindex(days).fillna(0)
+from budget import neg_daily, prev
+_, _close, _ = neg_daily(z['cum'], z['ntl']); negm = prev(_close)                          # previous-day close only
 B_base = E.B.copy()
 B_proc = (2e7 + negm).rename('budget')
 f30 = E.fw[30][['BTCUSDT', 'ETHUSDT']].mul([0.75, 0.25]).sum(1)

@@ -4,9 +4,7 @@ rate (idle coins = 20M of borrowed coins minus what the negative leg has sold); 
 Positive budget = 20M USDT minus that shortfall. The positive short perp is margined by its own spot BTC/ETH (see final_numbers.py)."""
 import numpy as np, pandas as pd
 NEG_COLL_RATE = 0.5
-z = np.load('data/NEG_gbdt_main.npz'); hrs = pd.date_range('2024-11-01', periods=len(z['ntl']), freq='h', tz='UTC')
-negm = pd.Series(z['ntl'], index=hrs).resample('D').max()
-days = pd.date_range('2024-10-01', '2026-10-31', freq='D', tz='UTC'); negm = negm.reindex(days).fillna(0)
-usdt_neg = (negm - NEG_COLL_RATE * (2e7 - negm).clip(lower=0)).clip(lower=0)
-(2e7 - usdt_neg).clip(lower=0).rename('budget').to_csv('data/pos_budget.csv')
+from budget import neg_daily, budget_own_only
+z = np.load('data/NEG_gbdt_main.npz'); _, close, _ = neg_daily(z['cum'], z['ntl'])
+budget_own_only(close, NEG_COLL_RATE).to_csv('data/pos_budget.csv')          # previous-day close only (no same-day look-ahead)
 print('ok')

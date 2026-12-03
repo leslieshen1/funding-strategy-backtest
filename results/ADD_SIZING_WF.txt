@@ -1,12 +1,12 @@
-RC2       IS    804  OOS   1100  avg  240  cost   492  maxdd  -48
-no guard  IS    969  OOS   1526  avg  365  cost  1056  maxdd  -64
-k=2       IS    969  OOS   1526  avg  365  cost  1056  maxdd  -64
-k=3       IS    979  OOS   1547  avg  362  cost  1009  maxdd  -63
-k=4       IS    985  OOS   1570  avg  355  cost   924  maxdd  -59
-k=6       IS    968  OOS   1603  avg  334  cost   751  maxdd  -41
-k=8       IS    913  OOS   1589  avg  312  cost   625  maxdd  -35
-k=12      IS    756  OOS   1491  avg  271  cost   458  maxdd  -31
-pick by IS only: k=4 OOS 1570万
-walk-forward over k, look 90d: OOS 1592万, picks ['k=4', 'k=6', 'k=8']
-walk-forward over k, look 180d: OOS 1593万, picks ['k=4', 'k=6', 'k=8']
-walk-forward over k, look 365d: OOS 1592万, picks ['k=4', 'k=6']
+RC2       IS    803  OOS   1090  avg  234  cost   467  maxdd  -50
+no guard  IS    969  OOS   1522  avg  356  cost  1026  maxdd  -64
+k=2       IS    969  OOS   1522  avg  356  cost  1026  maxdd  -64
+k=3       IS    977  OOS   1542  avg  353  cost   980  maxdd  -64
+k=4       IS    982  OOS   1560  avg  346  cost   893  maxdd  -58
+k=6       IS    958  OOS   1586  avg  326  cost   721  maxdd  -40
+k=8       IS    895  OOS   1563  avg  305  cost   600  maxdd  -35
+k=12      IS    735  OOS   1461  avg  265  cost   437  maxdd  -31
+pick by IS only: k=4 OOS 1560万
+walk-forward over k, look 90d: OOS 1571万, picks ['k=3', 'k=4', 'k=6', 'k=8']
+walk-forward over k, look 180d: OOS 1575万, picks ['k=4', 'k=6']
+walk-forward over k, look 365d: OOS 1578万, picks ['k=4', 'k=6']

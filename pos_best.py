@@ -7,7 +7,7 @@ sys.path.insert(0, '.')
 import explore as E
 days = pd.date_range('2024-10-01', '2026-10-31', freq='D', tz='UTC'); coll = pd.Series(1e12, index=days)
 z = np.load('data/NEG_gbdt_main.npz'); hrs = pd.date_range('2024-11-01', periods=len(z['cum']), freq='h', tz='UTC')
-negm = pd.Series(z['ntl'], index=hrs).resample('D').max().reindex(days).fillna(0); E.B = (2e7 + negm).rename('budget')
+negm = __import__('budget').prev(__import__('budget').neg_daily(z['cum'], z['ntl'])[1]); E.B = (2e7 + negm).rename('budget')
 f30 = {w: E.fw[30][['BTCUSDT', 'ETHUSDT']].mul([w, 1 - w]).sum(1) for w in (1.0, 0.75, 0.5)}
 rows = []
 for w, st, L, bf in itertools.product([1.0, 0.75, 0.5], [False, 'wbeth'], [1.0, 2.0], [0.03, 0.04]):
@@ -19,7 +19,7 @@ for w, st, L, bf in itertools.product([1.0, 0.75, 0.5], [False, 'wbeth'], [1.0, 
     s = E.summ(o); rows.append(dict(btc=w, eth_leg='WBETH' if st else 'ETH', L=L, idle=bf, IS=round(s['IS'] * 100, 2), OOS=round(s['OOS'] * 100, 2), worst30=round(s['worst30'] * 100, 2)))
     print(rows[-1], flush=True)
 pd.DataFrame(rows).to_csv('results/POS_BEST_panel.csv', index=False)
-FR = os.environ.get('FUNDING_ZIPS', '/tmp/fr')
+FR = os.environ.get('FUNDING_ZIPS', 'data/funding_btceth')
 def load(s):
     L_ = []
     for f in sorted(glob.glob(f'{FR}/{s}-fundingRate-*.zip')):

@@ -25,7 +25,8 @@ rows = []
 for k, r in negs.items():
     hrs = pd.date_range('2024-11-01', periods=len(r['cum']), freq='h', tz='UTC')
     neg = pd.Series(np.diff(np.r_[0, r['cum']]), index=hrs).resample('D').sum()
-    negm = pd.Series(r['ntl'], index=hrs).resample('D').max().reindex(days).fillna(0)
+    from budget import neg_daily, prev
+    _, _close, _ = neg_daily(r['cum'], r['ntl']); negm = prev(_close)                    # previous-day close only
     for pos_name, B, L in [('正向不借 U、不用卖币款（11-30 口径）', (2e7 - (negm - 0.5 * (2e7 - negm).clip(lower=0)).clip(lower=0)).clip(lower=0), 1.0),
                            ('正向 12-01 规则（卖币款 + 牛市借 U 2 倍，利率 8%）', (2e7 + negm), 2.0)]:
         E.B = B.rename('budget')

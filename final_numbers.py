@@ -7,7 +7,7 @@ sys.path.insert(0, '.')
 import explore as E
 BF = 0.03
 z = np.load('data/NEG_gbdt_main.npz'); hrs = pd.date_range('2024-11-01', periods=len(z['cum']), freq='h', tz='UTC')
-neg = pd.Series(np.diff(np.r_[0, z['cum']]), index=hrs).resample('D').sum(); negmax = pd.Series(z['ntl'], index=hrs).resample('D').max()
+neg = pd.Series(np.diff(np.r_[0, z['cum']]), index=hrs).resample('D').sum()
 coll = pd.Series(1e12, index=pd.date_range('2024-10-01', '2026-10-31', freq='D', tz='UTC'))   # own spot covers the short-perp margin
 o = E.sim(uni='btceth', filt=(30, 0.0, 0), weight=0.75, freq='W-MON', cost_mult=0.5, oi_cap=1.0, adv_cap=10.0, build=10.0, stake=False, lev=3.0, buffer=0.25, coll=coll, bf=BF)
 o.to_csv('results/FINAL_POS_DAILY.csv')

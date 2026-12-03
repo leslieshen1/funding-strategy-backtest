@@ -9,6 +9,8 @@ OCC = lambda lev, buffer=0.25: 1 + (1 / lev) * (1 + buffer)
 fw = {w: D.rolling(w, min_periods=int(w * .8)).mean().shift(1) * 365 for w in [7, 14, 30, 60, 90]}
 pw = (D > 0).rolling(90, min_periods=60).mean().shift(1)
 vol30 = P.advf.rolling(30, min_periods=20).mean()
+SPX = P.onD(P.daily(P.Z['sc'], 'last')); FPX = P.px                       # daily spot / perp closes (basis P&L of the hedge)
+_bas = (FPX - SPX) / SPX
 SAT = ['LINKUSDT', 'DOGEUSDT', 'SUIUSDT', 'LTCUSDT', 'BNBUSDT', 'AAVEUSDT']
 STAKE = {'ETHUSDT': 0.0224, 'SOLUSDT': 0.0452}
 def _wbeth():
@@ -23,7 +25,9 @@ def universe(kind, d):
     if kind == 'btceth': return mask(['BTCUSDT', 'ETHUSDT'])
     if kind == 'btceth+sat': return mask(['BTCUSDT', 'ETHUSDT'] + SAT)
     v = vol30.loc[d].values; k = int(kind[3:]); r = np.argsort(-np.nan_to_num(v, nan=-1)); u = np.zeros(N, bool); u[r[:k]] = True; return u & np.isfinite(v)
-def sim(uni='btceth', filt=None, weight='cap', freq='MS', oi_cap=0.025, adv_cap=0.05, build=0.02, buffer=0.25, lev=3.0, borrow_lev=1.0, borrow_rate=0.06, lev_when=None, bf=0.03, stake=True, cost_mult=1.0, start='2024-11-01', end='2026-11-01', exit_thr=None, coll=None):
+def sim(uni='btceth', filt=None, weight='cap', freq='MS', oi_cap=0.025, adv_cap=0.05, build=0.02, buffer=0.25, lev=3.0, borrow_lev=1.0, borrow_rate=0.06, lev_when=None, bf=0.03, stake=True, cost_mult=1.0, start='2024-11-01', end='2026-11-01', exit_thr=None, coll=None, basis_pnl=True, unwind=True):
+    """basis_pnl: hedge P&L from the spot-perp basis move on the notional held through the day (long spot, short perp).
+    unwind: charge the cost of closing everything on the last day. Both on by default since 12-03 (Codex review)."""
     days = P.DAYS[(P.DAYS >= pd.Timestamp(start, tz='UTC')) & (P.DAYS < pd.Timestamp(end, tz='UTC'))]
     reb = set(pd.date_range(start, end, freq=freq, tz='UTC')) | {days[0]}
     Nn = np.zeros(N); w = np.zeros(N); out = []
@@ -53,10 +57,13 @@ def sim(uni='btceth', filt=None, weight='cap', freq='MS', oi_cap=0.025, adv_cap=
             if left <= 1 or room.sum() <= 0: break
             tgt += np.minimum(room, left * room / room.sum())
         lim = build * adv; new = Nn + np.clip(tgt - Nn, -np.maximum(lim, Nn * (adv <= 0)), lim)
-        prev_eth = Nn[I['ETHUSDT']]
+        prev_eth = Nn[I['ETHUSDT']]; Nprev = Nn.copy()
         c = float(P.cost(np.abs(new - Nn), d).sum()) * cost_mult; Nn = new
         r = np.nan_to_num(D.loc[d].values); kk = 0.1 * 0.01 * 1095 / np.where(P.oi.loc[d].values > 0, P.oi.loc[d].values, np.inf)
         fund = float((Nn * r).sum()); own = -float((kk * Nn * Nn).sum() / 365)
+        if basis_pnl:                                                         # long spot / short perp: gains when the perp premium falls
+            db = np.nan_to_num((_bas.loc[d] - _bas.shift(1).loc[d]).values) if d in _bas.index else np.zeros(N)
+            fund += float(-(Nprev * db).sum())
         if stake == 'wbeth':                                                  # ETH leg held as WBETH: realised WBETH/ETH ratio change (staking + depeg), 0.10% per unit traded
             st = Nn[I['ETHUSDT']] * float(WBETH_RET.loc[d]) - abs(new[I['ETHUSDT']] - prev_eth) * 0.001 if WBETH_RET is not None else 0.0
         else:
@@ -65,8 +72,10 @@ def sim(uni='btceth', filt=None, weight='cap', freq='MS', oi_cap=0.025, adv_cap=
             mu = max(0.0, Nn.sum() * (1 / lev) * (1 + buffer) - float(coll.get(d, 0.0))); margin = mu; idle = max(0.0, b * L - Nn.sum() - mu)
         else:
             margin = Nn.sum() * (OCC(lev, buffer) - 1); idle = max(0.0, b * L - Nn.sum() * OCC(lev, buffer))
-        bfi = (margin + idle) * bf / 365; bor = -(max(0.0, (L - 1) * b)) * borrow_rate / 365
+        bfi = (margin + idle) * bf / 365; bor = -max(0.0, Nn.sum() - b) * borrow_rate / 365        # interest only on USDT actually borrowed
         out.append((d, fund + own - c, fund, c, st, bfi, bor, Nn.sum(), b))
+    if unwind and out and Nn.sum() > 0:                                       # close everything on the last day
+        cu = float(P.cost(np.abs(Nn), days[-1]).sum()) * cost_mult; d_, tr_, f_, c_, *rest = out[-1]; out[-1] = (d_, tr_ - cu, f_, c_ + cu, *rest)
     o = pd.DataFrame(out, columns=['day', 'trade', 'fund', 'cost', 'stake', 'bf', 'borrow', 'ntl', 'budget']).set_index('day'); o['total'] = o.trade + o.stake + o.bf + o.borrow
     return o
 def summ(o):

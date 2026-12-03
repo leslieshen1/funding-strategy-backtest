@@ -17,7 +17,7 @@ if part in ('panel', 'both'):
     BF = 0.03; days = pd.date_range('2024-10-01', '2026-10-31', freq='D', tz='UTC'); coll = pd.Series(1e12, index=days)
     z = np.load('data/NEG_gbdt_main.npz'); hrs = pd.date_range('2024-11-01', periods=len(z['cum']), freq='h', tz='UTC')
     neg = pd.Series(np.diff(np.r_[0, z['cum']]), index=hrs).resample('D').sum()
-    negm = pd.Series(z['ntl'], index=hrs).resample('D').max().reindex(days).fillna(0)
+    negm = __import__('budget').prev(__import__('budget').neg_daily(z['cum'], z['ntl'])[1])
     E.B = (2e7 + negm).rename('budget')
     sig = {s: E.fw[s][['BTCUSDT', 'ETHUSDT']].mul([0.75, 0.25]).sum(1) for s in (7, 30)}
     mon = {s: v.where(v.index.weekday == 0).ffill() for s, v in sig.items()}
@@ -39,7 +39,7 @@ if part in ('panel', 'both'):
     P = pd.DataFrame(rows); P.to_csv('results/POSGRID2_panel.csv', index=False); print('panel rows', len(P), flush=True)
 
 if part in ('history', 'both'):
-    FR = os.environ.get('FUNDING_ZIPS', '/tmp/fr')
+    FR = os.environ.get('FUNDING_ZIPS', 'data/funding_btceth')
     def load(s):
         L = []
         for f in sorted(glob.glob(f'{FR}/{s}-fundingRate-*.zip')):

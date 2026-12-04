@@ -120,9 +120,14 @@ def sum_n(nh):
     return SUMS[nh]
 def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mult=2.0, cost_mult=1.0, start=IS0, end=END, gate=True, add_rules=True,
         entry=None, basis_thr=None, exit_h=24, oi_drop=0.9, log_from=None,
-        exit_r8=None, exit_basis=None, max_hold_h=None, add_mode=None):
+        exit_r8=None, exit_basis=None, max_hold_h=None, add_mode=None, crash_exit=None, pump_exit=None, crash_trim=None, move_filter=None):
     """Extra exits (default off, results unchanged): exit_r8 -> lock when the latest settled r8 > -exit_r8;
     exit_basis -> lock when the perp discount has converged to basis > exit_basis; max_hold_h -> lock after that many hours.
+    crash_exit=(drop, hours): lock and exit a held coin after a price drop of `drop` (fraction) within `hours` hours of perp close,
+      measured from the highest perp close in the last `hours` hours (flash-drop / event-driven risk control).
+    crash_trim=(drop, hours, keep): same trigger as crash_exit but only shrinks the target to `keep` of the current notional (partial de-risk).
+    move_filter=(move, hours): block new entries and adds when |4h..`hours` move| exceeded `move` (event-driven coins stay out until calm).
+    pump_exit=(rise, hours): same for a rise from the lowest close (short-squeeze risk: our long perp is the ADL target when shorts go bankrupt).
     add_mode (replaces the RC2 add guard when set; default None = add_rules behaviour):
       'tol:x'          add while r8 has narrowed by less than a fraction x from the last add (x=0 is RC2's rule)
       'hurdle:m'       adds need predicted income >= m x round-trip cost (entries keep `mult`)
@@ -131,7 +136,7 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
     tlog = []
     cand = CAND if entry is None else (CAND & (r8 < -entry) & (basis <= -basis_thr))
     sx = sum_n(exit_h)
-    q = np.zeros(N); locked = np.zeros(N, bool); last_add_r8 = np.zeros(N); ep_t0 = np.zeros(N, np.int64)
+    q = np.zeros(N); locked = np.zeros(N, bool); last_add_r8 = np.zeros(N); ep_t0 = np.zeros(N, np.int64); peak_px = np.zeros(N)
     pnl = np.zeros(end - start); fund_t = np.zeros(end - start); cost_t = np.zeros(end - start); ntl_t = np.zeros(end - start)
     pc = np.zeros(N); fcn = np.zeros(N); ccn = np.zeros(N); traded = 0.0; episodes = 0; ep_open = np.zeros(N, bool); ep_pnl = np.zeros(N); ep_list = []
     for i, t in enumerate(range(start, end)):
@@ -147,7 +152,18 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
         if exit_r8 is not None: lock_now |= held & (r8[t] > -exit_r8)
         if exit_basis is not None: lock_now |= held & (basis[t] > exit_basis)
         if max_hold_h is not None: lock_now |= held & (t - ep_t0 >= max_hold_h)
+        if crash_exit is not None:
+            drop, hrs = crash_exit
+            if hrs: crash_exit_px = np.max(np.where(np.arange(t, max(t - hrs, 0) - 1, -1)[:, None] >= 0, fc1[np.maximum(np.arange(t, max(t - hrs, 0) - 1, -1), 0)], np.nan), axis=0)
+            else: crash_exit_px = fc1[t]
+            lock_now |= held & np.isfinite(crash_exit_px) & (fc1[t] < crash_exit_px * (1 - drop))
+        if pump_exit is not None:
+            rise, hrs = pump_exit; lo = np.nanmin(fc1[max(t - hrs, 0):t + 1], axis=0)
+            lock_now |= held & np.isfinite(lo) & (fc1[t] > lo * (1 + rise))
         locked |= lock_now
+        if crash_trim is not None:
+            dr_, hrs_, keep_ = crash_trim; px_ = np.nanmax(fc1[max(t - hrs_, 0):t + 1], axis=0)
+            trim_now = held & ~lock_now & np.isfinite(px_) & (fc1[t] < px_ * (1 - dr_))
         capt = np.minimum(oi_frac * np.nan_to_num(oi1[t]), vol_frac * np.minimum(v24s[t], v24f[t]))
         step = pov * np.nan_to_num(np.minimum(sq1[t], fq1[t]))
         tgt = q * np.nan_to_num(px_f)
@@ -161,6 +177,8 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
         else:
             capt_t, trim = capt, False
         red = np.where(locked, np.minimum(cur, step), np.where(cur > (capt_t if trim else capt) * 1.0001, np.minimum(cur - (capt_t if trim else capt), step), 0.0))
+        if crash_trim is not None:
+            red = np.where(trim_now, np.maximum(red, np.minimum(cur - keep_ * cur, step)), red)
         red = np.where(valid[t], red, 0.0)
         # entries / adds
         add = np.zeros(N)
@@ -176,6 +194,10 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
             ok &= ~held | (r8[t] <= last_add_r8)                         # not narrowed since last add
             doi8 = oi1[t] / np.where(shift_oi8[t] > 0, shift_oi8[t], np.nan)
             ok &= ~held | ~(doi8 < oi_drop)
+        if move_filter is not None:
+            mv_, hrs_ = move_filter
+            hi_ = np.nanmax(fc1[max(t - hrs_, 0):t + 1], axis=0); lo_ = np.nanmin(fc1[max(t - hrs_, 0):t + 1], axis=0)
+            ok &= ~(np.isfinite(hi_) & np.isfinite(lo_) & ((fc1[t] < hi_ * (1 - mv_)) | (fc1[t] > lo_ * (1 + mv_))))
         room = np.maximum(0.0, capt_t - cur)
         add = np.where(ok, np.minimum(room, step), 0.0)
         tot_room = max(0.0, min(inv, usdt) - (cur.sum() - red.sum()))

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 GRIDS = {'core': 27, 'exit': 4, 'cap': 6}
 GRID_FILES = [f'DEEPNEG_{part}_gbdt.jsonl' for part in GRIDS]
 WF = 'wf.py ' + ' '.join('results/' + name for name in GRID_FILES)
-STDOUT_STEPS = {'neg_grid2_wf.py', 'final_v3_stress.py', 'add_sizing_wf.py'}
+STDOUT_STEPS = {'neg_grid2_wf.py', 'final_v3_stress.py', 'add_sizing_wf.py', 'crash_exit_study.py'}
 # In execution order. Outputs are paths relative to results/.
 STEPS = [
     # 1. data and the report's base runs
@@ -56,6 +56,7 @@ STEPS = [
     ('pos_best.py', ['POS_BEST_panel.csv', 'POS_BEST_history.csv']),
     ('final_v4.py', ['FINAL_V4.csv', 'FINAL_V4_DAILY.csv']),
     ('final_v5_checks.py', ['FINAL_V5_CHECKS.csv', 'FINAL_V5_MONTHLY.csv']),
+    ('crash_exit_study.py', ['CRASH_EXIT.txt']),
     ('test_results.py', []),
     ('capital_scenarios.py', ['CAPITAL_PRIORITY_SCENARIOS.json']),
     ('test_capital_priority.py', []),

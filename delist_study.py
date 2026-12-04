@@ -11,7 +11,7 @@ two questions:
 
 Run: python delist_study.py            (prints the model-free part, then shells out for the engine part)
 Writes results/DELIST_STUDY.txt."""
-import os, subprocess, sys
+import json, os, subprocess, sys
 from pathlib import Path
 import numpy as np, pandas as pd
 
@@ -55,11 +55,11 @@ def engine(extra):
 
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] in ('0', '1'):
-        print(repr(engine(sys.argv[1] == '1'))); sys.exit()
+        print(json.dumps(engine(sys.argv[1] == '1'))); sys.exit()
     eng = {}
     for extra in (False, True):
-        p = subprocess.run([sys.executable, '-W', 'ignore', __file__, '1' if extra else '0'], capture_output=True, text=True, cwd=str(H), env={**os.environ})
-        eng[extra] = (eval(p.stdout.strip().splitlines()[-1]) if p.returncode == 0 and p.stdout.strip() else None, p)
+        p = subprocess.run([sys.executable, '-W', 'ignore', __file__, '1' if extra else '0'], stdout=subprocess.PIPE, text=True, cwd=str(H), check=True)
+        eng[extra] = json.loads(p.stdout)
     m = model_free()
     lines = ['下架币与借币清单的敏感性（盲审 M1，12-04 按 Codex 复核更正口径）', '',
              '借币清单是期末快照。面板里有一批币在窗口结束前至少 72 小时就没有合约收盘价（多半是下架，但最后一条行情本身不能证明原因），它们都不在清单里。', '',
@@ -71,13 +71,10 @@ if __name__ == '__main__':
              f"  这 78 个币：{m['dead_f24']*100:.4f}% / {m['dead_mean']*100:.4f}%" if m['dead_hours'] else '  下架币：无样本',
              '', '同一引擎、r7 收入模型、6 倍成本定仓，币池含 / 不含这些币（冻结的 GBDT + 4 倍版本无法直接跑：模型在受限币池上训练，不能给这些币打分）：']
     for extra, name in [(False, '仅借币清单（现行）'), (True, '加上这些币（BORROW_EXTRA=1）')]:
-        d, p = eng[extra]
-        if d is None:
-            lines.append(f"{name}: 失败（返回码 {p.returncode}）{p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''}"); continue
-        for rule, v in d.items():
+        for rule, v in eng[extra].items():
             lines.append(f"{name} | {rule}: 样本内 {v['is_wan']:.2f} 万，样本外 {v['oos_wan']:.2f} 万，"
-                         f"下架锁定 {v['delist_lock']} 次，强制平仓 {v['forced']} 次")
-    lines += ['', '解读：这只是敏感性。r7 / 6 倍的扩池结果不能确定冻结 V2（GBDT / 4 倍）的幸存者偏差方向；要定方向，需要把这些币放进训练和打分重新做一遍 GBDT。']
+                         f"下架锁定 {v['delist_lock']} 次，停市估算退出 {v['forced']} 次")
+    lines += ['', '仅在目录记录的停市时点锁仓，停市余额按最近已知价估算两腿退出及费用。没有停市记录的行情断档保留仓位。', '解读：这只是敏感性。r7 / 6 倍的扩池结果不能确定冻结 V2（GBDT / 4 倍）的幸存者偏差方向；要定方向，需要把这些币放进训练和打分重新做一遍 GBDT。']
     txt = '\n'.join(lines) + '\n'
     (H / 'results' / 'DELIST_STUDY.txt').write_text(txt)
     print(txt)

@@ -22,12 +22,18 @@ A = dict(sc=arr('spot_close'), sq=arr('spot_quote_volume'), fc=arr('perp_close',
 oiv = arr('oi_value_last'); A['oih'] = np.vstack([np.full((1, P), np.nan), oiv[:-1]])
 A['sq'] = np.where(tr, A['sq'], 0.0); A['fq'] = np.where(tr, A['fq'], 0.0)
 del t
-f = pq.read_table(DP / 'funding.parquet', columns=['pair_id', 'funding_ts_ms', 'rate', 'interval_hours', 'in_perp_listing']).to_pandas()
+f = pq.read_table(DP / 'funding.parquet', columns=['pair_id', 'funding_ts_ms', 'rate', 'interval_hours', 'mark_px', 'in_perp_listing']).to_pandas()
 f = f[f.in_perp_listing & f.pair_id.isin(pairs)]
 fh_ = ((f.funding_ts_ms - h0 + 60000 - 1) // 3600000).astype(int); ok = (fh_ >= 0) & (fh_ < T); f, fh_ = f[ok], fh_[ok]
 pmap = {p: i for i, p in enumerate(pairs)}; fp = f.pair_id.map(pmap).values
 A['ev'] = np.zeros((T, P)); A['ivh'] = np.zeros((T, P)); A['ev'][fh_.values, fp] = f.rate.values; A['ivh'][fh_.values, fp] = f.interval_hours.values
 r8 = np.where(A['ivh'] > 0, A['ev'] * 8 / np.where(A['ivh'] > 0, A['ivh'], 1), np.nan); A['r8'] = pd.DataFrame(r8).ffill().values
+# Mark quoted for this specific settlement, converted to the same native unit as fc.
+# A missing mark must remain missing; never fill it from a later settlement.
+A['funding_mark'] = np.full((T, P), np.nan)
+mark = f.mark_px.to_numpy(dtype=float) / qr[fp]
+A['funding_mark'][fh_.values, fp] = np.where(np.isfinite(mark) & (mark > 0), mark, np.nan)
+
 coins = [p.split('|')[1] for p in pairs]
 # duplicate perp symbols (re-listings): keep the first, the engine keys coins by perp symbol
 seen = {}; keep = []

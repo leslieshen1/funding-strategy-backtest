@@ -32,16 +32,18 @@ neg_d = neg_h.resample('D').last().diff().fillna(neg_h.resample('D').last().iloc
 ntl_d = pd.Series(r4['ntl'], index=HRS).resample('D').last()
 active = ntl_d[ntl_d > 0].index
 is_days = pd.date_range('2024-11-01', '2025-10-31', freq='D', tz='UTC')
-idle_days = int(len(is_days.difference(active)))
-L += [f'- 样本内 365 天里有 **{idle_days} 天**没有持仓（2024-11-01 至 {G.S0 + pd.Timedelta(hours=int(first)):%Y-%m-%d}）。按 365 天折年是保守的，但也让"样本内 vs 样本外"的差距有一部分只是热启动。']
-for nm, m in [('样本内（365 天，报告口径）', IS_M), ('样本内（只算有持仓的天）', None)]:
+idle = is_days.difference(active); first_day = (G.S0 + pd.Timedelta(hours=int(first))).normalize()
+pre = int((idle < first_day).sum()); later = [d.strftime('%m-%d') for d in idle if d >= first_day]
+L += [f'- 首次可交易前有 **{pre} 个完整日**持续空仓（2024-11-01 至 {first_day - pd.Timedelta(days=1):%Y-%m-%d}）。样本内按日末仓位为零的日子共 {len(idle)} 天，'
+      + (f'另外 {len(later)} 天（{"、".join(later)}）是之后正常的空仓日。' if later else '') + '按 365 天折年是保守的，但也让"样本内 vs 样本外"的差距有一部分只是热启动。']
+for nm, m in [('样本内（365 天，报告口径）', IS_M), ('样本内（只算日末有仓的天，条件年化，仅供对照）', None)]:
     if m is None:
         x = neg_d.loc[active.intersection(is_days)]
         L.append(f'- 负向 {nm}：{x.sum()/1e4:.2f} 万 / {len(x)} 天 → 折年 {x.sum()/len(x)*365/4e7*100:.2f}%（4,000 万分母）')
     else:
         x = neg_d.loc[is_days]
         L.append(f'- 负向 {nm}：{x.sum()/1e4:.2f} 万 / 365 天 → 折年 {x.sum()/4e7*100:.2f}%（4,000 万分母）')
-L += ['', '口径提示：报告里的"样本内 28% / 样本外 41%"按 365 天算，包含了约两个月的空仓期。比较两端时应当同口径。', '']
+L += ['', '口径提示：策略日历年化继续用全期分母（365 天），这是主口径；只算有仓日的数字是条件年化，不能当策略收益。报告里"样本内 28% / 样本外 41%"的差距中，约两个月的热启动占了一部分。', '']
 
 # ---- M3 OI guard
 L += ['## 2. 加仓守卫：预登记的"持仓量 8 小时跌超 10% 就停止加仓"在目标加仓模式下没有生效', '',
@@ -53,7 +55,7 @@ for nm, kw in [('N4 k=4（主表）', dict(add_mode='size_inc:4')), ('N4 k=4 + �
     r = G.run(inc, **kw); c = r['cum']; s = G.OOS0 - G.IS0
     L.append(f"| {nm} | {c[s-1]/1e4:.2f} | {(c[-1]-c[s-1])/1e4:.2f} | {r['hits']['oi_guard_block']:,} |")
 L.append('| RC2（守卫本来就在） | — | — | — |')
-L += ['', '结论：加回这条守卫两年少赚约 50-60 万（约 0.7 个百分点年化）。它是预登记规则，之前没在文档里说明就失效了，现在补上数字由 Leslie/Codex 定是否保留。', '']
+L += ['', '结论：加回这条守卫两年少赚约 50-60 万（约 0.65-0.75 个百分点年化），而负向小时最大回撤只从 −58.02 万缩到 −57.37 万，最差单小时不变：它只挡新增，挡不住已持仓的两腿错配。**决定（12-04 Leslie / Codex）：V2 保持冻结，这条守卫只做影子对照。**', '']
 
 # ---- M4 leverage
 f30 = E.fw[30][['BTCUSDT', 'ETHUSDT']].mul([0.75, 0.25]).sum(1); mon = f30.where(f30.index.weekday == 0).ffill()
@@ -68,17 +70,21 @@ E.B = (2e7 + c_prev - need).clip(lower=0).rename('budget')
 pos_m = E.sim(uni='btceth', filt=(30, 0.0, 0), weight=0.75, freq='W-MON', cost_mult=0.5, oi_cap=1.0, adv_cap=10.0, build=10.0, stake='wbeth',
               lev=3.0, buffer=0.25, coll=pd.Series(1e12, index=BDAYS), bf=0.04, borrow_lev=2.0, borrow_rate=0.08, lev_when=lambda d: bool(mon.get(d, -1) > 0.11)).loc['2024-11-01':'2026-10-31']
 tot = lambda o: (o['trade'] + o['stake'] + o['borrow'] + o['bf']).sum()
+neg_close = pd.Series(r4['ntl'], index=HRS).resample('D').last()
+both = (neg_close.reindex(pos.index).fillna(0) + pos['ntl']).dropna()
 gap_days = int((need.loc['2024-11-01':'2026-10-31'] > 0).sum())
 L += ['## 3. 杠杆与保证金：回测里没有任何保证金约束', '',
       '正向模拟器的抵押额度设成无限（`coll=1e12`），负向永续多的保证金假定由闲置借币覆盖，两边都没有检查够不够。', '',
       '| 项目 | 峰值（万 U） |', '|---|---:|',
-      f'| 负向名义（N4） | {r4["max_ntl"]/1e4:,.0f} |',
-      f'| 正向名义（BTC/WBETH 现货腿） | {pos["ntl"].max()/1e4:,.0f} |',
-      f'| 两项合计 / 自有 2,000 万 | {(r4["max_ntl"] + pos["ntl"].max())/2e7:.2f} 倍 |',
+      f'| 负向名义（N4），小时峰值 | {r4["max_ntl"]/1e4:,.0f}（{HRS[int(np.argmax(r4["ntl"]))]:%Y-%m-%d}） |',
+      f'| 正向名义（BTC/WBETH 现货腿），日峰值 | {pos["ntl"].max()/1e4:,.0f}（{pos["ntl"].idxmax():%Y-%m-%d}） |',
+      f'| **同一天日末对齐**：负向 + 正向名义合计 / 自有 2,000 万，最高 | **{both.max()/2e7:.2f} 倍**（{both.idxmax():%Y-%m-%d}） |',
+      f'| （两条腿各取自己的峰值再相加，不是同一天，仅作上限参考） | {(r4["max_ntl"] + pos["ntl"].max())/2e7:.2f} 倍 |',
       f'| 正向可用预算（自有 U + 前一日卖币款）峰值 | {pos["budget"].max()/1e4:,.0f} |', '',
       f'如果先从预算里扣掉负向永续多的保证金缺口（闲置借币按 50% 折算后仍不够的部分，{gap_days} 天有缺口），'
       f'正向 + 理财两年为 {tot(pos_m)/1e4:.2f} 万，对比不扣的 {tot(pos)/1e4:.2f} 万（{(tot(pos_m)-tot(pos))/1e4:+.2f} 万，'
-      f'约 {(tot(pos_m)-tot(pos))/1e4/4000*100/2:+.2f} 个百分点年化），量级可以忽略。'
+      f'约 {(tot(pos_m)-tot(pos))/1e4/4000*100/2:+.2f} 个百分点年化），量级可以忽略。这只是按前一日仓位扣保证金的预算情景，'
+      f'不是逐小时压力保证金或强平检验。日末对齐的倍数也不是账户的小时内有效杠杆。'
       f'**真正的缺口在风险侧：压力时的追保和强平没有建模。**', '']
 
 # ---- M5 drawdown

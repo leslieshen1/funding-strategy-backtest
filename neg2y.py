@@ -40,11 +40,17 @@ v24s, v24f = shift(trail(sq, 24), 1, 0.0), shift(trail(fq, 24), 1, 0.0)
 ret = np.log(fc / shift(fc, 1)); sig_d = pd.DataFrame(ret).rolling(24 * 14, min_periods=48).std().shift(1).values * np.sqrt(24)
 oi1 = shift(oih, 1)
 last_fc = ffill2(fc)                 # last traded perp close: a coin whose feed stops must still be closable
+last_sc = ffill2(sc)
+last_fc1, last_sc1 = shift(last_fc, 1), shift(last_sc, 1)
 # delisting: exits forced from 7 days before the last trading hour (announcements are typically >= 1 week ahead)
 dl = np.full(N, T + 10**6)
 for n, c in enumerate(COINS):
     ends = [e for s, e in U[c]['fut_eps'] if e]
     if ends: dl[n] = int((max(ends) - S0.value // 10**6) // 3600000) - 168
+# a feed that stops for good (no recorded end) is treated as a delisting from its last observed close; a feed that resumes is a gap
+_last_obs = np.array([np.where(np.isfinite(fc[:, n]))[0].max() if np.isfinite(fc[:, n]).any() else T + 10**6 for n in range(N)])
+_gone = _last_obs < T - 24
+dl = np.where(_gone & (_last_obs - 168 < dl), _last_obs - 168, dl)
 valid = np.isfinite(sc1) & np.isfinite(fc1) & (sq1 > 0) & (fq1 > 0) & np.isfinite(sig_d)
 
 # ---------- outcome (training target): funding to the long from t+1 until exit fires (sum24>0) or 168h, plus basis change
@@ -154,12 +160,14 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
     pc = np.zeros(N); fcn = np.zeros(N); ccn = np.zeros(N); traded = 0.0; episodes = 0; ep_open = np.zeros(N, bool); ep_pnl = np.zeros(N); ep_list = []
     forced = 0                                                          # coin-hours liquidated because the feed had stopped
     # every rule reports how often it fired and how often it actually moved the position; a rule that never moves anything is not tested
-    hits = dict(delist_lock=0, crash_exit=0, pump_exit=0, trim_fired=0, trim_cut=0, oi_guard_block=0, move_block=0, stale_feed_close=0)
+    hits = dict(delist_lock=0, crash_exit=0, pump_exit=0, trim_fired=0, trim_cut=0, trim_net_cut=0, trim_half=0, oi_guard_block=0, move_block=0,
+                stale_feed_close=0, feed_gap_hold=0)
     for i, t in enumerate(range(start, end)):
         px_f, px_s = fc1[t], sc1[t]
         held = q > 0
+        mark = np.where(np.isfinite(px_f) & (px_f > 0), px_f, np.nan_to_num(last_fc[t], nan=0.0))   # missing bar -> last traded close
         if held.any():                                                  # funding at the start of hour t on the position held into it
-            ntl = q * np.nan_to_num(px_f)
+            ntl = q * mark
             e = ev[t]; m = held & (e != 0)
             own = k * 0.01 * ntl / np.where(oi1[t] > 0, oi1[t], np.inf) * np.where(ivh[t] > 0, ivh[t], 8) / 8
             f = np.where(m, (-e - own) * ntl, 0.0); fund_t[i] = f.sum(); ep_pnl += f; fcn += f
@@ -182,7 +190,6 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
             dr_, hrs_, keep_ = crash_trim; px_ = np.nanmax(fc1[max(t - hrs_, 0):t + 1], axis=0)
             trim_now = held & ~lock_now & np.isfinite(px_) & (fc1[t] < px_ * (1 - dr_))
             hits['trim_fired'] += int(trim_now.sum())
-        mark = np.where(np.isfinite(px_f) & (px_f > 0), px_f, np.nan_to_num(last_fc[t], nan=0.0))   # stale feed -> last traded close
         capt = np.minimum(oi_frac * np.nan_to_num(oi1[t]), vol_frac * np.minimum(v24s[t], v24f[t]))
         step = pov * np.nan_to_num(np.minimum(sq1[t], fq1[t]))
         # unwind locked or over-capacity
@@ -198,11 +205,13 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
         if crash_trim is not None:
             red = np.where(trim_now, np.maximum(red, np.minimum(cur - keep_ * cur, step)), red)
         red = np.where(valid[t], red, 0.0)
-        dead = held & ~(np.isfinite(px_f) & (px_f > 0))                 # feed stopped (delisted): the exit must still happen
-        if dead.any():
+        gap = held & ~(np.isfinite(px_f) & (px_f > 0)) & (t < dl)      # one or two missing bars: keep the position, value it at the last close
+        gone = held & ~(np.isfinite(px_f) & (px_f > 0)) & (t >= dl)    # the perp really stopped: settle it out
+        if gap.any(): hits['feed_gap_hold'] += int(gap.sum())
+        if gone.any():
             room_ = np.where(step > 0, step, cur)                        # no volume left in the panel -> settle the whole position
-            red = np.where(dead, np.maximum(red, np.minimum(cur, room_)), red)
-            forced += int((dead & (red > 0)).sum()); hits['stale_feed_close'] += int((dead & (red > 0)).sum())
+            red = np.where(gone, np.maximum(red, np.minimum(cur, room_)), red)
+            forced += int((gone & (red > 0)).sum()); hits['stale_feed_close'] += int((gone & (red > 0)).sum())
         # entries / adds
         add = np.zeros(N)
         if gate:
@@ -231,7 +240,7 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
         if add.sum() > tot_room and add.sum() > 0: add *= tot_room / add.sum()
         dq = (add - red) / np.where(mark > 0, mark, np.nan); dq = np.nan_to_num(dq)
         if crash_trim is not None:
-            hits['trim_cut'] += int((trim_now & (red > 0)).sum())
+            hits['trim_cut'] += int((trim_now & (red > 0)).sum())        # a trim was attempted
         c = 0.0
         for n in np.nonzero(np.abs(dq) > 0)[0]:
             x = abs(dq[n]) * np.nan_to_num(fc[t, n], nan=mark[n]); cc = (leg_cost(x, n, t, True) + leg_cost(x, n, t, False)) * cost_mult; c += cc; ep_pnl[n] -= cc; ccn[n] += cc; traded += x
@@ -241,13 +250,17 @@ def run(inc, inv=2e7, usdt=2e7, oi_frac=0.05, vol_frac=0.05, pov=0.03, k=2.0, mu
         last_add_r8 = np.where(add > 0, r8[t], last_add_r8)
         q_before = q.copy()
         q = np.maximum(0.0, q + dq)
+        if crash_trim is not None and trim_now.any():                   # measure what actually happened to the position this round
+            fell = trim_now & (q < q_before - 1e-12)
+            hits['trim_net_cut'] += int(fell.sum())
+            hits['trim_half'] += int((trim_now & (q_before > 0) & (q <= keep_ * q_before + 1e-12)).sum())
         closed = ep_open & (q <= 1e-12)
         for n in np.nonzero(closed)[0]: ep_list.append(ep_pnl[n]); ep_pnl[n] = 0.0
         ep_open &= ~closed; locked &= q > 0
         # mark-to-market of the pair over hour t (close t-1 -> close t)
-        dp = SIGN * (np.nan_to_num(fc[t] - fc1[t]) - np.nan_to_num(sc[t] - sc1[t]))
+        dp = SIGN * (np.nan_to_num(last_fc[t] - last_fc1[t]) - np.nan_to_num(last_sc[t] - last_sc1[t]))   # across a gap the move is booked when the feed returns
         mtm = q_before * dp; ep_pnl += mtm; pc += mtm          # trades execute at the close of hour t: new qty has no MTM in hour t, sold qty bears it
-        pnl[i] = fund_t[i] - c + mtm.sum(); ntl_t[i] = (q * np.nan_to_num(fc[t])).sum()
+        pnl[i] = fund_t[i] - c + mtm.sum(); ntl_t[i] = (q * np.nan_to_num(last_fc[t])).sum()
         if log_from is not None and t >= log_from:
             held_now = np.nonzero(q > 0)[0]
             tlog.append(dict(t=int(t), targets={COINS[n]: float(q[n]) for n in held_now}, opened=[COINS[n] for n in np.nonzero(newly)[0]],

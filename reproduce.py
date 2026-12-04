@@ -61,6 +61,7 @@ STEPS = [
     ('crash_exit_study.py', ['CRASH_EXIT.txt']),
     ('delist_study.py', ['DELIST_STUDY.txt']),
     ('disclosures.py', ['DISCLOSURES.md']),
+    ('cadence_study.py --all', ['CADENCE_STUDY.jsonl', 'CADENCE_STUDY.md']),
     ('test_results.py', []),
     ('test_engine.py', []),
     ('capital_scenarios.py', ['CAPITAL_PRIORITY_SCENARIOS.json']),

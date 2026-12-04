@@ -12,7 +12,7 @@ T, N = Z['sc'].shape; idx_h = pd.date_range(S0, periods=T, freq='h')
 def daily(a, how='sum'):
     df = pd.DataFrame(a, index=idx_h, columns=COINS); g = df.resample('D')
     return g.sum(min_count=1) if how == 'sum' else (g.last() if how == 'last' else g.mean())
-# funding history: archive (2023-01..2025-06, all coins) + panel events afterwards, daily sums
+# funding history: panel events only (the older 2023-01..2025-06 archive splice is disabled: dA is empty), daily sums
 # daily settled funding from the panel (datapack funding.parquet, settlement-time accounting)
 evd = daily(np.where(Z['ivh'] > 0, Z['ev'], np.nan))
 dA = evd.iloc[:0]

@@ -10,6 +10,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 GRIDS = {'core': 27, 'exit': 4, 'cap': 6}
+GRID2_ROWS = {'entry': 22, 'exit': 14, 'scale': 30, 'adds': 3, 'combo': 7}
+RTOL, ATOL = 1e-6, 1e-6
 GRID_FILES = [f'DEEPNEG_{part}_gbdt.jsonl' for part in GRIDS]
 WF = 'wf.py ' + ' '.join('results/' + name for name in GRID_FILES)
 STDOUT_STEPS = {'neg_grid2_wf.py', 'final_v3_stress.py', 'add_sizing_wf.py', 'crash_exit_study.py'}
@@ -57,10 +59,64 @@ STEPS = [
     ('final_v4.py', ['FINAL_V4.csv', 'FINAL_V4_DAILY.csv']),
     ('final_v5_checks.py', ['FINAL_V5_CHECKS.csv', 'FINAL_V5_MONTHLY.csv']),
     ('crash_exit_study.py', ['CRASH_EXIT.txt']),
+    ('delist_study.py', ['DELIST_STUDY.txt']),
+    ('disclosures.py', ['DISCLOSURES.md']),
     ('test_results.py', []),
+    ('test_engine.py', []),
     ('capital_scenarios.py', ['CAPITAL_PRIORITY_SCENARIOS.json']),
     ('test_capital_priority.py', []),
 ]
+
+
+def _num_equal(a, b):
+    if isinstance(a, bool) or isinstance(b, bool) or not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+        return a == b
+    if a != a and b != b:        # both NaN
+        return True
+    return abs(a - b) <= ATOL + RTOL * abs(b)
+
+
+def _json_equal(a, b):
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_json_equal(a[k], b[k]) for k in a if k != 'elapsed_s')
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_json_equal(x, y) for x, y in zip(a, b))
+    return _num_equal(a, b)
+
+
+def compare_to_archive(new, ref):
+    """Return None if the replayed file matches the packaged one (numbers within RTOL/ATOL), else a short reason."""
+    if not ref.is_file():
+        return 'no packaged reference'
+    suffix = new.suffix
+    if suffix == '.csv':
+        import pandas as pd
+        a, b = pd.read_csv(new), pd.read_csv(ref)
+        if list(a.columns) != list(b.columns) or a.shape != b.shape:
+            return f'shape/columns differ {a.shape} vs {b.shape}'
+        for col in a.columns:
+            x, y = a[col], b[col]
+            if pd.api.types.is_numeric_dtype(x) and pd.api.types.is_numeric_dtype(y):
+                bad = ~(((x - y).abs() <= ATOL + RTOL * y.abs()) | (x.isna() & y.isna()))
+                if bad.any():
+                    i = int(bad.idxmax()); return f'{col} row {i}: {x[i]} vs {y[i]}'
+            elif not x.fillna('').astype(str).equals(y.fillna('').astype(str)):
+                return f'text column {col} differs'
+        return None
+    if suffix == '.json':
+        return None if _json_equal(json.loads(new.read_text()), json.loads(ref.read_text())) else 'json values differ'
+    if suffix == '.jsonl':
+        a, b = new.read_text().splitlines(), ref.read_text().splitlines()
+        if len(a) != len(b):
+            return f'{len(a)} rows vs {len(b)}'
+        ka = sorted(a, key=lambda r: json.dumps(json.loads(r).get('cfg'), sort_keys=True))
+        kb = sorted(b, key=lambda r: json.dumps(json.loads(r).get('cfg'), sort_keys=True))
+        return None if all(_json_equal(json.loads(x), json.loads(y)) for x, y in zip(ka, kb)) else 'row values differ'
+    a, b = new.read_text().splitlines(), ref.read_text().splitlines()
+    for i, (x, y) in enumerate(zip(a, b)):
+        if x != y:
+            return f'line {i + 1}: {x[:80]!r} vs {y[:80]!r}'
+    return None if len(a) == len(b) else f'{len(a)} lines vs {len(b)}'
 
 
 def verify_pack(pack):
@@ -82,6 +138,7 @@ def main():
     parser.add_argument('--resume', action='store_true', help='continue in an existing work dir (skip the copy; run --from..--to)')
     parser.add_argument('--from', dest='first', type=int, default=0, help='first step index (0-based)')
     parser.add_argument('--to', dest='last', type=int, default=10**9, help='last step index (inclusive)')
+    parser.add_argument('--no-compare', action='store_true', help='do not compare each replayed result with the packaged one')
     args = parser.parse_args()
     outputs = [name for _, names in STEPS for name in names]
     reference = sorted(p.name for p in (ROOT / 'results').iterdir() if p.is_file() and not p.name.startswith('.'))
@@ -122,6 +179,7 @@ def main():
     for override in ('ENTRY_THR', 'BASIS_THR', 'EXIT_R8', 'MIRROR', 'LIVE_END', 'PANEL'):
         env.pop(override, None)
     env.update(DATAPACK=str(pack), BUDGET='inf')
+    mismatches = []
     for k, (command, names) in enumerate(STEPS):
         if not (args.first <= k <= args.last):
             continue
@@ -138,7 +196,20 @@ def main():
             configs = {json.dumps(json.loads(row)['cfg'], sort_keys=True) for row in grid}
             if len(configs) != GRIDS[command.split()[1]] or len(configs) != len(grid):
                 raise ValueError(f'Incomplete parameter grid: {names[0]}')
+        if command.startswith('neg_grid2.py '):
+            rows = (work / 'results' / names[0]).read_text().splitlines()
+            if len(rows) != GRID2_ROWS[command.split()[1]]:
+                raise ValueError(f'Incomplete parameter grid: {names[0]} has {len(rows)} rows, expected {GRID2_ROWS[command.split()[1]]}')
+        if not args.no_compare:
+            for name in names:
+                why = compare_to_archive(work / 'results' / name, ROOT / 'results' / name)
+                print(f'    {name}: {"matches the archive" if why is None else "DIFFERS - " + why}', flush=True)
+                if why is not None:
+                    mismatches.append((name, why))
     print(f'Replayed steps {args.first}..{min(args.last, len(STEPS) - 1)} of {len(STEPS)} in {work}')
+    if mismatches:
+        print(f'{len(mismatches)} result(s) differ from the packaged archive:', *(f'  {n}: {w}' for n, w in mismatches), sep='\n')
+        sys.exit(1)
 
 
 if __name__ == '__main__':
